@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Lumen Launcher</title>
+<style>
+:root{--bg:#0d1015;--card:#161a21;--line:#252b35;--text:#e9edf2;--muted:#8d97a6;--accent:#4fc3f7}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 16px;background:rgba(13,16,21,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;flex:1}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px 0;max-width:780px;margin:0 auto;scrollbar-width:none}
+nav a{flex:none;color:var(--muted);text-decoration:none;font-size:13px;padding:6px 11px;border:1px solid var(--line);border-radius:999px}
+main{max-width:780px;margin:0 auto;padding:6px 14px 90px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:14px 0;overflow:hidden;scroll-margin-top:70px}
+section>h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0;padding:14px 16px 8px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line);min-height:52px}
+.row>label{flex:1;min-width:0}
+.row small{display:block;color:var(--muted);font-size:12px}
+.ctl{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+input[type=range]{width:min(44vw,230px);accent-color:var(--accent)}
+select,input[type=text],input[type=search]{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;min-width:0}
+select{max-width:52vw}
+.row input[type=text]{width:min(52vw,260px)}
+input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-radius:9px;background:none;padding:2px}
+.val{min-width:46px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.switch{position:relative;width:48px;height:28px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#2b323d;border-radius:999px;transition:.2s}
+.switch span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span:before{transform:translateX(20px)}
+button{background:#222934;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer}
+button:active{transform:scale(.97)}
+button.primary{background:var(--accent);color:#04121a;border-color:transparent;font-weight:600}
+button.danger{color:#ff8a80}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.app{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.app img{width:52px;height:52px;border-radius:12px;object-fit:cover;background:var(--bg);flex:none}
+.app .meta{flex:1;min-width:0}
+.app input[type=text]{width:100%}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px}
+.chip.on{background:var(--accent);color:#04121a;border-color:transparent}
+.fav{display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--line)}
+.fav img{width:36px;height:36px;border-radius:9px;object-fit:cover}
+.fav span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fav button{padding:5px 10px}
+.empty{padding:12px 16px;color:var(--muted);border-top:1px solid var(--line)}
+.search{padding:0 16px 12px}
+.search input{width:100%}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#000d;border:1px solid var(--line);padding:10px 16px;border-radius:999px;opacity:0;transition:.25s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
+.wp{position:relative;border-radius:10px;overflow:hidden;border:2px solid transparent;background:var(--bg)}
+.wp.current{border-color:var(--accent)}
+.wp img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.wp .bar{display:flex}
+.wp .bar button{flex:1;border-radius:0;border:0;border-top:1px solid var(--line);padding:7px 4px;font-size:13px}
+.flash{animation:flash 1.6s ease 2}
+@keyframes flash{50%{box-shadow:inset 0 0 0 3px var(--accent)}}
+.hint{padding:0 16px 12px;color:var(--muted);font-size:13px}
+.progress{height:3px;background:var(--accent);width:0;transition:width .2s;position:fixed;top:0;left:0;z-index:9}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header><span class="dot"></span><h1>Lumen Launcher</h1><button id="refresh">Reload</button></header>
+<nav id="nav"></nav>
+<main id="main"><p style="color:var(--muted)">Connecting to your TV…</p></main>
+<div id="toast"></div>
+<script>
+const K = new URLSearchParams(location.search).get('k') || '';
+const $ = (t, a = {}, ...kids) => {
+  const e = document.createElement(t);
+  for (const [k, v] of Object.entries(a)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+};
+const url = (p, q = {}) => p + '?' + new URLSearchParams({ ...q, k: K });
+async function api(p, { q, body, method } = {}) {
+  const r = await fetch(url(p, q), { method: method || (body !== undefined ? 'POST' : 'GET'), body });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+const timers = {};
+function debounce(key, fn, ms = 180) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, ms); }
+
+let S;
+let iconStamp = Date.now();
+
+async function load() {
+  try { S = await api('/api/state'); render(); }
+  catch (e) { document.getElementById('main').innerHTML = '<p>Could not reach the TV: ' + e.message + '. Make sure phone access is still on and you opened the full link.</p>'; }
+}
+
+function saveSetting(key, value) {
+  S.values[key] = value;
+  if (key === 'accentColor') document.documentElement.style.setProperty('--accent', value);
+  debounce(key, () => api('/api/settings', { body: JSON.stringify({ [key]: value }) }).catch(e => toast(e.message)));
+}
+
+function pickFile(accept, multiple, cb) {
+  const i = $('input', { type: 'file', accept, multiple });
+  i.onchange = () => i.files.length && cb([...i.files]);
+  i.click();
+}
+
+async function upload(kind, file, pkg) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const bar = document.getElementById('progress');
+  await new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url('/api/upload', { kind, ext, ...(pkg ? { pkg } : {}) }));
+    x.upload.onprogress = e => { if (e.lengthComputable) bar.style.width = (100 * e.loaded / e.total) + '%'; };
+    x.onload = () => { bar.style.width = 0; x.status === 200 ? resolve() : reject(new Error((JSON.parse(x.responseText || '{}').error) || 'Upload failed')); };
+    x.onerror = () => { bar.style.width = 0; reject(new Error('Upload failed')); };
+    x.send(file);
+  });
+}
+
+function control(s) {
+  const v = S.values[s.key];
+  if (s.type === 'BOOL') {
+    const cb = $('input', { type: 'checkbox', onchange: e => saveSetting(s.key, e.target.checked) });
+    cb.checked = !!v;
+    return $('label', { class: 'switch' }, cb, $('span'));
+  }
+  if (s.type === 'COLOR') {
+    const hex = $('span', { class: 'val' }, v);
+    return $('div', { class: 'ctl' }, hex, $('input', { type: 'color', value: v, oninput: e => { hex.textContent = e.target.value.toUpperCase(); saveSetting(s.key, e.target.value); } }));
+  }
+  if (s.type === 'INT') {
+    const out = $('span', { class: 'val' }, v + s.suffix);
+    const r = $('input', { type: 'range', min: s.min, max: s.max, step: s.step, value: v,
+      oninput: e => { out.textContent = e.target.value + s.suffix; saveSetting(s.key, +e.target.value); } });
+    return $('div', { class: 'ctl' }, r, out);
+  }
+  if (s.type === 'CHOICE') {
+    const sel = $('select', { onchange: e => { saveSetting(s.key, e.target.value); } },
+      s.options.map(([val, label]) => $('option', { value: val, selected: val === v }, label)));
+    return sel;
+  }
+  return $('input', { type: 'text', value: v, placeholder: s.hint || '', oninput: e => saveSetting(s.key, e.target.value) });
+}
+
+function settingRow(s) {
+  return $('div', { class: 'row' }, $('label', {}, s.label, s.hint && s.type !== 'TEXT' ? $('small', {}, s.hint) : null), control(s));
+}
+
+const uploadMany = (kind, accept, multiple, label) => () => pickFile(accept, multiple, async files => {
+  try {
+    for (const [n, f] of files.entries()) { toast(`Uploading ${files.length > 1 ? (n + 1) + '/' + files.length : ''}…`); await upload(kind, f); }
+    toast(label); load();
+  } catch (e) { toast(e.message); }
+});
+
+async function fromLink(kind, pkg) {
+  const link = prompt('Paste the image (or .mp4 video) address\n(on your phone: long-press it → "Copy image/video address")');
+  if (!link) return;
+  toast('The TV is downloading it…');
+  try { await api('/api/fromurl', { q: { kind, url: link, ...(pkg ? { pkg } : {}) }, body: '' }); toast('Done'); iconStamp = Date.now(); load(); }
+  catch (e) { toast(e.message); }
+}
+
+function backgroundActions() { return null; }
+
+// Photos join the gallery; a video becomes the (single) looping video wallpaper.
+const uploadMedia = () => pickFile('image/*,video/*', true, async files => {
+  try {
+    for (const [n, f] of files.entries()) {
+      const isVideo = (f.type || '').startsWith('video') || /\.(mp4|mov|m4v|webm|mkv|3gp)$/i.test(f.name);
+      toast(isVideo ? `Uploading video (${Math.round(f.size / 1048576)} MB)…` : `Uploading ${files.length > 1 ? (n + 1) + '/' + files.length : ''}…`);
+      await upload(isVideo ? 'video' : 'bg', f);
+    }
+    toast('Wallpaper set'); load();
+  } catch (e) { toast(e.message); }
+});
+
+function onlineCard() {
+  const cur = S.values.bgType;
+  const src = [['bing', 'Bing daily'], ['wikimedia', 'Wikimedia'], ['nasa', 'NASA space']];
+  return $('div', { class: 'row' },
+    $('label', {}, 'Online wallpapers',
+      $('small', {}, `Fresh photos from the internet, changing every ${S.values.slideshowMinutes} min (set it under Background).`)),
+    $('div', { class: 'ctl' }, ...src.map(([k, t]) =>
+      $('button', { class: cur === k ? 'primary' : '', onclick: () => { saveSetting('bgType', k); toast(t + ' wallpapers on'); setTimeout(load, 400); } }, t))));
+}
+
+function videoCard() {
+  const playing = S.values.bgType === 'video';
+  return $('div', { class: 'row' },
+    $('label', {}, 'Video wallpaper',
+      $('small', {}, S.hasVideo ? `${playing ? 'Playing' : 'Saved, not playing'} · ${S.videoMB} MB · muted, loops forever`
+                                : 'Upload a short clip (MP4 works best; 10–30 seconds is plenty).')),
+    $('div', { class: 'ctl' },
+      S.hasVideo && !playing ? $('button', { onclick: async () => { await api('/api/video/use', { body: '' }); toast('Video playing'); load(); } }, 'Play') : null,
+      S.hasVideo ? $('button', { class: 'danger', onclick: async () => { if (confirm('Remove the video wallpaper?')) { await api('/api/video/delete', { body: '' }); load(); } } }, 'Remove') : null));
+}
+
+function wallpapersSection() {
+  const sec = $('section', { id: 'wallpapers' }, $('h2', {}, 'Wallpapers'),
+    $('div', { class: 'hint' }, 'Upload photos or a short video from your phone, or paste a link to an image or .mp4 online. Photos stay in this gallery so you can switch back any time.'),
+    $('div', { class: 'actions' },
+      $('button', { class: 'primary', onclick: uploadMedia }, 'Upload photo or video'),
+      $('button', { onclick: () => fromLink('bg') }, 'From a link'),
+      $('button', { onclick: async () => { await api('/api/wallpaper/next', { body: '' }); toast('Next wallpaper'); setTimeout(load, 800); } }, 'Next wallpaper'),
+      $('button', { onclick: () => { saveSetting('bgType', 'slideshow'); toast('Slideshow on'); setTimeout(load, 400); } }, 'Slideshow of all')),
+    onlineCard(),
+    videoCard());
+  if (!S.wallpapers.length) sec.append($('div', { class: 'empty' }, 'No wallpapers yet.'));
+  else sec.append($('div', { class: 'gallery' }, S.wallpapers.slice().reverse().map(name =>
+    $('div', { class: 'wp' + (name === S.currentWallpaper && S.values.bgType === 'image' ? ' current' : '') },
+      $('img', { src: url('/api/wallpaper', { name }), alt: '', loading: 'lazy' }),
+      $('div', { class: 'bar' },
+        $('button', { onclick: async () => { await api('/api/wallpaper/use', { q: { name }, body: '' }); toast('Wallpaper set'); load(); } }, 'Use'),
+        $('button', { class: 'danger', onclick: async () => { if (confirm('Delete this wallpaper?')) { await api('/api/wallpaper/delete', { q: { name }, body: '' }); load(); } } }, 'Delete'))))));
+  return sec;
+}
+
+function appIcon(pkg) { return url('/api/icon', { pkg, t: iconStamp }); }
+
+async function appUpdate(pkg, body, msg) {
+  try { await api('/api/app', { q: { pkg }, body: JSON.stringify(body) }); if (msg) toast(msg); }
+  catch (e) { toast(e.message); }
+}
+
+function favoritesSection() {
+  const byPkg = Object.fromEntries(S.apps.map(a => [a.pkg, a]));
+  const sec = $('section', { id: 'favorites' }, $('h2', {}, 'Favorites (order on the TV)'));
+  if (!S.favorites.length) sec.append($('div', { class: 'empty' }, 'No favorites yet. Tap ★ on an app below, or press Menu on an app on the TV.'));
+  S.favorites.forEach((pkg, i) => {
+    const a = byPkg[pkg]; if (!a) return;
+    const move = async d => {
+      const f = [...S.favorites]; const j = i + d; if (j < 0 || j >= f.length) return;
+      [f[i], f[j]] = [f[j], f[i]]; S.favorites = f;
+      await api('/api/favorites', { body: JSON.stringify(f) }); render();
+    };
+    sec.append($('div', { class: 'fav' }, $('img', { src: appIcon(pkg), alt: '' }), $('span', {}, a.label),
+      $('button', { onclick: () => move(-1), 'aria-label': 'Move up' }, '▲'),
+      $('button', { onclick: () => move(1), 'aria-label': 'Move down' }, '▼'),
+      $('button', { onclick: async () => { await appUpdate(pkg, { fav: false }); load(); }, 'aria-label': 'Remove' }, '✕')));
+  });
+  return sec;
+}
+
+function appsSection() {
+  const sec = $('section', { id: 'apps' }, $('h2', {}, `Apps (${S.apps.length})`));
+  const list = $('div');
+  const search = $('input', { type: 'search', placeholder: 'Search apps…', oninput: () => {
+    const q = search.value.toLowerCase();
+    [...list.children].forEach(el => el.style.display = el.dataset.name.includes(q) ? '' : 'none');
+  } });
+  sec.append($('div', { class: 'search' }, search), list);
+  for (const a of S.apps) {
+    const img = $('img', { src: appIcon(a.pkg), alt: '', loading: 'lazy' });
+    const chip = (label, on, fn) => $('button', { class: 'chip' + (on ? ' on' : ''), onclick: fn }, label);
+    list.append($('div', { class: 'app', id: 'app-' + a.pkg, 'data-name': (a.label + ' ' + a.original + ' ' + a.pkg).toLowerCase() }, img,
+      $('div', { class: 'meta' },
+        $('input', { type: 'text', value: a.customName || '', placeholder: a.original,
+          oninput: e => debounce('name' + a.pkg, () => appUpdate(a.pkg, { name: e.target.value || null }), 400) }),
+        $('div', { class: 'tools' },
+          chip(a.fav ? '★ Favorite' : '☆ Favorite', a.fav, async () => { await appUpdate(a.pkg, { fav: !a.fav }); load(); }),
+          chip(a.hidden ? 'Hidden' : 'Visible', !a.hidden, async () => { await appUpdate(a.pkg, { hidden: !a.hidden }); load(); }),
+          chip('Icon from photo', false, () => pickFile('image/*', false, async ([f]) => {
+            try { await upload('icon', f, a.pkg); iconStamp = Date.now(); toast('Icon updated'); load(); } catch (e) { toast(e.message); }
+          })),
+          chip('Icon from link', false, () => fromLink('icon', a.pkg)),
+          a.customIcon ? chip('Original icon', false, async () => { await appUpdate(a.pkg, { resetIcon: true }); iconStamp = Date.now(); load(); }) : null))));
+  }
+  return sec;
+}
+
+function backupSection() {
+  return $('section', { id: 'backup' }, $('h2', {}, 'Backup & restore'),
+    $('div', { class: 'row' }, $('label', {}, 'Settings, favorites, names and hidden apps', $('small', {}, 'Images and videos are not included in the backup file.'))),
+    $('div', { class: 'actions' },
+      $('button', { onclick: () => { location.href = url('/api/export'); } }, 'Download backup'),
+      $('button', { onclick: () => pickFile('application/json,.json', false, async ([f]) => {
+        try { await api('/api/import', { body: await f.text() }); toast('Backup restored'); load(); } catch (e) { toast('Restore failed: ' + e.message); }
+      }) }, 'Restore backup'),
+      $('button', { class: 'danger', onclick: async () => { if (confirm('Reset all look & layout settings to defaults?')) { await api('/api/reset', { body: '' }); toast('Settings reset'); load(); } } }, 'Reset settings')));
+}
+
+function render() {
+  document.documentElement.style.setProperty('--accent', S.values.accentColor || '#4fc3f7');
+  const main = document.getElementById('main');
+  const scroll = window.scrollY;
+  main.replaceChildren();
+  const nav = document.getElementById('nav');
+  nav.replaceChildren();
+  const ids = [['wallpapers', 'Wallpapers']];
+  main.append(wallpapersSection());
+  for (const section of S.sections) {
+    const id = section.toLowerCase().replace(/[^a-z]+/g, '-');
+    ids.push([id, section]);
+    const sec = $('section', { id }, $('h2', {}, section));
+    S.schema.filter(s => s.section === section).forEach(s => sec.append(settingRow(s)));
+    main.append(sec);
+  }
+  main.append(favoritesSection(), appsSection(), backupSection());
+  ids.push(['favorites', 'Favorites'], ['apps', 'Apps'], ['backup', 'Backup']);
+  ids.forEach(([id, label]) => nav.append($('a', { href: '#' + id }, label)));
+  window.scrollTo(0, scroll);
+  if (!deepLinked) { deepLinked = true; jumpToDeepLink(); }
+}
+
+// The TV's QR code can point at one app ("&app=pkg") or a section ("&section=wallpapers").
+let deepLinked = false;
+function jumpToDeepLink() {
+  const p = new URLSearchParams(location.search);
+  const el = p.get('app') ? document.getElementById('app-' + p.get('app')) : p.get('section') ? document.getElementById(p.get('section')) : null;
+  if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  el.classList.add('flash');
+}
+
+document.getElementById('refresh').onclick = () => { iconStamp = Date.now(); load(); };
+load();
+</script>
+</body>
+</html>

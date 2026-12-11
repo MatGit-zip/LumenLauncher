@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lumen Launcher</string>
+    <string name="accessibility_label">Lumen Launcher – Home button</string>
+    <string name="accessibility_desc">Brings you back to Lumen Launcher whenever the Fire TV home screen opens (for example when you press the Home button). It only watches which app\'s window is on screen; it does not read screen content or keystrokes.</string>
+</resources>
