@@ -5,12 +5,12 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <ImageView
+    <!-- Drawn at the TV's full resolution (4K), not the 1080p UI resolution. -->
+    <com.lumen.launcher.WallpaperSurface
         android:id="@+id/bgImage"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop" />
+        android:importantForAccessibility="no" />
 
     <TextureView
         android:id="@+id/bgVideo"

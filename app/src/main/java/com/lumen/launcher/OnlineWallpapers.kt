@@ -18,7 +18,7 @@ import java.util.TimeZone
 
 /**
  * Free, key-less daily-photo feeds used as rotating wallpapers:
- *  - Bing: the Bing homepage photo of the last ~2 weeks (1920x1080).
+ *  - Bing: the Bing homepage photo of the last ~2 weeks (UHD, 3840x2160).
  *  - Wikimedia: Wikimedia Commons "Picture of the Day" for the last 30 days (landscape ones only).
  *  - NASA: Astronomy Picture of the Day for the last 30 days; when that service is down, space
  *    pictures from the NASA Image Library (nebulas, galaxies, Hubble, Webb), then NASA's
@@ -73,7 +73,7 @@ object OnlineWallpapers {
     }
 
     private fun imageUrls(prefs: Prefs, source: String): List<String> {
-        val key = "$source:v2"
+        val key = "$source:v3"
         val cached = prefs.sp.getString("onlineList", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
         if (cached != null && cached.optString("key") == key &&
             System.currentTimeMillis() - cached.optLong("time") < LIST_TTL_MS
@@ -113,7 +113,7 @@ object OnlineWallpapers {
             val images = o.optJSONArray("images") ?: continue
             for (i in 0 until images.length()) {
                 val base = images.getJSONObject(i).optString("urlbase")
-                if (base.startsWith("/")) urls += "https://www.bing.com${base}_1920x1080.jpg"
+                if (base.startsWith("/")) urls += "https://www.bing.com${base}_UHD.jpg"
             }
         }
         return urls
@@ -127,7 +127,7 @@ object OnlineWallpapers {
         }
         val o = JSONObject(get("https://commons.wikimedia.org/w/api.php?action=query&format=json" +
             "&generator=images&gimlimit=50&titles=" + URLEncoder.encode(titles, "UTF-8") +
-            "&prop=imageinfo&iiprop=url%7Csize%7Cmime&iiurlwidth=1920"))
+            "&prop=imageinfo&iiprop=url%7Csize%7Cmime&iiurlwidth=3840"))
         val pages = o.optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
         val urls = mutableListOf<String>()
         for (key in pages.keys()) {

@@ -43,7 +43,7 @@ import kotlin.math.max
 class MainActivity : BaseActivity() {
     private lateinit var prefs: Prefs
     private lateinit var store: AppStore
-    private lateinit var bgImage: ImageView
+    private lateinit var bgImage: WallpaperSurface
     private lateinit var bgVideo: TextureView
     private lateinit var dim: View
     private lateinit var shade: View
@@ -131,7 +131,7 @@ class MainActivity : BaseActivity() {
                                 val msg = it.message ?: "Couldn't reach $name"
                                 if (msg != lastOnlineError) toast("$name wallpapers: $msg")
                                 lastOnlineError = msg
-                                if (bgImage.drawable == null) setBg(gradientDrawable())
+                                if (!bgImage.hasContent) setBg(gradientDrawable())
                             }
                         }
                     }
@@ -585,22 +585,15 @@ class MainActivity : BaseActivity() {
     }
 
     private fun setBg(d: Drawable) {
-        bgImage.visibility = View.VISIBLE
-        val old = bgImage.drawable?.let { (it as? TransitionDrawable)?.getDrawable(1) ?: it }
-        if (old == null) {
-            bgImage.setImageDrawable(d)
-            return
-        }
-        val t = TransitionDrawable(arrayOf(old, d)).apply { isCrossFadeEnabled = true }
-        bgImage.setImageDrawable(t)
-        t.startTransition(600)
+        bgImage.show(d)
     }
 
     private fun loadBgImage(path: String, sig: String) {
         val dm = resources.displayMetrics
         val blur = prefs.int("bgBlur")
         io.execute {
-            val bmp = Media.decodeSampled(path, dm.widthPixels, dm.heightPixels) ?: return@execute
+            // Decode for the TV's real resolution (4K on a 4K TV): the wallpaper surface shows it 1:1.
+            val bmp = Media.decodeCover(path, bgImage.bufferWidth, bgImage.bufferHeight) ?: return@execute
             val out = if (blur > 0) Media.blur(bmp, blur) else bmp
             runOnUiThread {
                 if (!isFinishing && currentBg == sig) setBg(BitmapDrawable(resources, out))

@@ -8,6 +8,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Importing, storing and decoding the images and videos the user picks. */
 object Media {
@@ -166,6 +167,23 @@ object Media {
             BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
         } catch (_: OutOfMemoryError) {
             null
+        }
+    }
+
+    /**
+     * Decodes [path] so it just covers [w]x[h] (center-crop size), at full quality.
+     * Big camera photos are scaled down to that size so a 4K wallpaper stays ~33 MB in memory.
+     */
+    fun decodeCover(path: String, w: Int, h: Int): Bitmap? {
+        val raw = decodeSampled(path, w, h) ?: return null
+        val scale = maxOf(w.toFloat() / raw.width, h.toFloat() / raw.height)
+        if (scale >= 0.9f) return raw // already about the right size (or smaller: shown upscaled)
+        return try {
+            val out = Bitmap.createScaledBitmap(raw, (raw.width * scale).roundToInt(), (raw.height * scale).roundToInt(), true)
+            if (out != raw) raw.recycle()
+            out
+        } catch (_: OutOfMemoryError) {
+            raw
         }
     }
 
