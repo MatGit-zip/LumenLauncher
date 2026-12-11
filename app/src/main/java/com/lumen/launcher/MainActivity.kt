@@ -7,7 +7,6 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
@@ -24,7 +23,11 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.Surface
-import android.view.TextureView
+import android.view.SurfaceHolder
+import kotlin.math.roundToInt
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.view.SurfaceView
 import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -44,7 +47,7 @@ class MainActivity : BaseActivity() {
     private lateinit var prefs: Prefs
     private lateinit var store: AppStore
     private lateinit var bgImage: WallpaperSurface
-    private lateinit var bgVideo: TextureView
+    private lateinit var bgVideo: SurfaceView
     private lateinit var dim: View
     private lateinit var shade: View
     private lateinit var network: ImageButton
@@ -68,7 +71,6 @@ class MainActivity : BaseActivity() {
     private var currentBg = ""
     private var slideIndex = 0
     private var player: MediaPlayer? = null
-    private var videoSurface: Surface? = null
     private var wantVideo: String? = null
     private var firstLoad = true
 
@@ -206,19 +208,15 @@ class MainActivity : BaseActivity() {
             b.setOnFocusChangeListener { _, has -> if (has && grid.canScrollVertically(-1)) grid.smoothScrollToPosition(0) }
         }
 
-        bgVideo.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                if (wantVideo != null) playOn(st)
+        // Above the 4K photo-wallpaper surface, still behind the launcher UI.
+        bgVideo.setZOrderMediaOverlay(true)
+        bgVideo.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                if (wantVideo != null) playOn(holder)
             }
-            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
-                player?.let { applyVideoCrop(it.videoWidth, it.videoHeight) }
-            }
-            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                releasePlayer()
-                return true
-            }
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
-        }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {}
+            override fun surfaceDestroyed(holder: SurfaceHolder) = releasePlayer()
+        })
 
         prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
         store.sp.registerOnSharedPreferenceChangeListener(prefListener)
@@ -276,7 +274,7 @@ class MainActivity : BaseActivity() {
             handler.removeCallbacks(slideRunnable)
             handler.postDelayed(slideRunnable, prefs.int("slideshowMinutes") * 60_000L)
         }
-        if (wantVideo != null) bgVideo.surfaceTexture?.let { playOn(it) }
+        if (wantVideo != null && bgVideo.holder.surface?.isValid == true) playOn(bgVideo.holder)
     }
 
     override fun onStop() {
@@ -604,7 +602,7 @@ class MainActivity : BaseActivity() {
     private fun startVideo(path: String) {
         wantVideo = path
         bgVideo.visibility = View.VISIBLE
-        bgVideo.surfaceTexture?.let { playOn(it) }
+        if (bgVideo.holder.surface?.isValid == true) playOn(bgVideo.holder)
     }
 
     private fun stopVideo() {
@@ -613,24 +611,23 @@ class MainActivity : BaseActivity() {
         bgVideo.visibility = View.GONE
     }
 
-    private fun playOn(st: SurfaceTexture) {
+    private fun playOn(holder: SurfaceHolder) {
         val path = wantVideo ?: return
         releasePlayer()
         try {
-            val surface = Surface(st)
             val mp = MediaPlayer()
             mp.setDataSource(path)
-            mp.setSurface(surface)
+            mp.setDisplay(holder) // decoder output goes straight to the video plane, at the video's own resolution
             mp.isLooping = true
             mp.setVolume(0f, 0f)
             mp.setOnPreparedListener {
                 applyVideoCrop(it.videoWidth, it.videoHeight)
                 it.start()
             }
+            mp.setOnVideoSizeChangedListener { _, w, h -> applyVideoCrop(w, h) }
             mp.setOnErrorListener { _, _, _ -> true }
             mp.prepareAsync()
             player = mp
-            videoSurface = surface
         } catch (_: Exception) {
             toast("This video can't be played")
         }
@@ -639,19 +636,26 @@ class MainActivity : BaseActivity() {
     private fun releasePlayer() {
         player?.let { try { it.release() } catch (_: Exception) {} }
         player = null
-        videoSurface?.release()
-        videoSurface = null
     }
 
-    /** Center-crop the video so it fills the screen without letterboxing. */
+    /**
+     * Center-crop: a SurfaceView stretches the video to its own bounds, so make the view as
+     * large as the cropped video (overflowing the screen evenly on two sides).
+     */
     private fun applyVideoCrop(vw: Int, vh: Int) {
-        val w = bgVideo.width.toFloat()
-        val h = bgVideo.height.toFloat()
+        val root = bgVideo.parent as? View ?: return
+        val w = root.width.toFloat()
+        val h = root.height.toFloat()
         if (vw <= 0 || vh <= 0 || w <= 0 || h <= 0) return
         val scale = max(w / vw, h / vh)
-        val m = Matrix()
-        m.setScale(vw * scale / w, vh * scale / h, w / 2, h / 2)
-        bgVideo.setTransform(m)
+        val lp = bgVideo.layoutParams as FrameLayout.LayoutParams
+        val nw = (vw * scale).roundToInt()
+        val nh = (vh * scale).roundToInt()
+        if (lp.width == nw && lp.height == nh) return
+        lp.width = nw
+        lp.height = nh
+        lp.gravity = Gravity.CENTER
+        bgVideo.layoutParams = lp
     }
 
     // ------------------------------------------------------------------ keys

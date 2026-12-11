@@ -12,10 +12,12 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
 
-    <TextureView
+    <!-- Video plane: decoded straight to its own layer, so a 4K video plays at 4K. -->
+    <SurfaceView
         android:id="@+id/bgVideo"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_gravity="center"
         android:visibility="gone" />
 
     <View
