@@ -73,7 +73,6 @@ class MainActivity : BaseActivity() {
     private var movingSection = "fav"
     private var lastOnlineError = ""
     private var currentBg = ""
-    private var slideIndex = 0
     private var player: MediaPlayer? = null
     private var wantVideo: String? = null
     private var firstLoad = true
@@ -82,7 +81,9 @@ class MainActivity : BaseActivity() {
         when (key) {
             "bgNext" -> handler.post { nextWallpaper() }
             // Bookkeeping written by the wallpaper rotators: no need to redraw.
-            "redditIndex", "redditList", "redditToken", "redditDevice", "onlineIndex", "onlineList", "webKey" -> {}
+            "redditIndex", "redditList", "redditToken", "redditDevice", "onlineIndex", "onlineList", "webKey",
+            "slideIndex", "bgChangedAt" -> {}
+            "slideshowMinutes" -> scheduleRotation()
             else -> if (movingPkg == null) scheduleRefresh()
         }
     }
@@ -109,17 +110,7 @@ class MainActivity : BaseActivity() {
         override fun run() {
             handler.removeCallbacks(this)
             when (prefs.str("bgType")) {
-                "slideshow" -> {
-                    val files = Media.gallery(this@MainActivity)
-                    if (files.isEmpty()) {
-                        setBg(gradientDrawable())
-                        return
-                    }
-                    val f = files[slideIndex % files.size]
-                    slideIndex++
-                    loadBgImage(f.absolutePath, currentBg)
-                    if (files.size < 2) return
-                }
+                "slideshow" -> if (!showSlide(advance = true)) return
                 "reddit", "bing", "wikimedia", "nasa" -> {
                     val sig = currentBg
                     val type = prefs.str("bgType")
@@ -145,8 +136,47 @@ class MainActivity : BaseActivity() {
                 }
                 else -> return
             }
-            handler.postDelayed(this, prefs.int("slideshowMinutes") * 60_000L)
+            prefs.sp.edit().putLong("bgChangedAt", System.currentTimeMillis()).apply()
+            handler.postDelayed(this, rotationMillis())
         }
+    }
+
+    private fun rotationMillis() = prefs.int("slideshowMinutes") * 60_000L
+
+    /**
+     * Shows the slideshow picture saved as current (or the next one when [advance]), so the
+     * slideshow carries on where it was after a restart. False if there's nothing to cycle.
+     */
+    private fun showSlide(advance: Boolean): Boolean {
+        val files = Media.gallery(this)
+        if (files.isEmpty()) {
+            setBg(gradientDrawable())
+            return false
+        }
+        var i = prefs.sp.getInt("slideIndex", 0)
+        if (advance) i++
+        i = ((i % files.size) + files.size) % files.size
+        prefs.sp.edit().putInt("slideIndex", i).apply()
+        loadBgImage(files[i].absolutePath, currentBg)
+        return files.size >= 2
+    }
+
+    /**
+     * Times the next wallpaper change from when the wallpaper last changed, not from when you
+     * came back Home: otherwise every trip into an app restarted the countdown, and the picture
+     * only changed if you stayed on the home screen for the whole interval. If it's already
+     * overdue, it changes now (cross-fading in as you arrive).
+     */
+    private fun scheduleRotation() {
+        handler.removeCallbacks(slideRunnable)
+        if (prefs.str("bgType") !in ROTATING) return
+        var last = prefs.sp.getLong("bgChangedAt", 0L)
+        val now = System.currentTimeMillis()
+        if (last <= 0L || last > now) {
+            last = now
+            prefs.sp.edit().putLong("bgChangedAt", now).apply()
+        }
+        handler.postDelayed(slideRunnable, (rotationMillis() - (now - last)).coerceAtLeast(300L))
     }
 
     /** "Next wallpaper": advance the slideshow/Reddit, or step to the next gallery picture. */
@@ -210,7 +240,10 @@ class MainActivity : BaseActivity() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = syncHeader()
         })
         grid.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncHeader() }
-        topBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyTopSpace() }
+        topBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyTopSpace()
+            updateHeaderContrast()
+        }
         // Moving onto the header buttons brings the list (and the header) back to the top.
         for (b in listOf(network, btnSystem, btnSettings)) {
             b.setOnFocusChangeListener { _, has -> if (has && grid.canScrollVertically(-1)) grid.smoothScrollToPosition(0) }
@@ -304,10 +337,7 @@ class MainActivity : BaseActivity() {
         super.onStart()
         stopped = false
         handler.post(clockTick)
-        if (prefs.str("bgType") in ROTATING) {
-            handler.removeCallbacks(slideRunnable)
-            handler.postDelayed(slideRunnable, prefs.int("slideshowMinutes") * 60_000L)
-        }
+        scheduleRotation()
         if (wantVideo != null && bgVideo.holder.surface?.isValid == true) playOn(bgVideo.holder)
     }
 
@@ -360,17 +390,14 @@ class MainActivity : BaseActivity() {
         // No shadow on the clock, date and greeting: it showed as a dark box behind the text.
 
         greeting.visibility = if (prefs.bool("showGreeting")) View.VISIBLE else View.INVISIBLE
-        greeting.setTextColor(tc)
         greeting.typeface = Typeface.create(tf, Typeface.BOLD)
         greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * scale)
 
         clock.visibility = if (prefs.bool("showClock")) View.VISIBLE else View.GONE
-        clock.setTextColor(tc)
         clock.typeface = tf
         clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, prefs.int("clockSize").toFloat())
 
         date.visibility = if (prefs.bool("showDate")) View.VISIBLE else View.GONE
-        date.setTextColor(tc)
         date.typeface = tf
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
 
@@ -602,6 +629,9 @@ class MainActivity : BaseActivity() {
 
     private val ROTATING = setOf("slideshow", "reddit", "bing", "wikimedia", "nasa")
 
+    /** Above this brightness (0-1) behind the clock, it switches from white to black text. */
+    private val LIGHT_BACKGROUND = 0.8
+
     private fun bgSignature(): String =
         listOf("bgType", "bgColor1", "bgColor2", "bgGradient", "bgBlur", "bgImage", "bgVideo", "slideshowVersion",
             "redditSub", "redditSort", "redditClientId")
@@ -609,6 +639,7 @@ class MainActivity : BaseActivity() {
 
     private fun applyBackground() {
         dim.setBackgroundColor(Color.argb(prefs.int("bgDim") * 255 / 100, 0, 0, 0))
+        updateHeaderContrast() // darkening changes how bright the wallpaper behind the clock is
         val sig = bgSignature()
         if (sig == currentBg) return
         currentBg = sig
@@ -619,7 +650,7 @@ class MainActivity : BaseActivity() {
         restoreBgPath = null
         if (restore != null) {
             loadBgImage(restore, sig)
-            handler.postDelayed(slideRunnable, prefs.int("slideshowMinutes") * 60_000L)
+            scheduleRotation()
             return
         }
         when (prefs.str("bgType")) {
@@ -629,10 +660,7 @@ class MainActivity : BaseActivity() {
                 val p = prefs.str("bgImage")
                 if (p.isNotEmpty() && File(p).exists()) loadBgImage(p, sig) else setBg(gradientDrawable())
             }
-            "slideshow" -> {
-                slideIndex = 0
-                slideRunnable.run()
-            }
+            "slideshow" -> if (showSlide(advance = false)) scheduleRotation()
             "reddit", "bing", "wikimedia", "nasa" -> {
                 lastOnlineError = ""
                 slideRunnable.run()
@@ -642,6 +670,7 @@ class MainActivity : BaseActivity() {
                 if (p.isNotEmpty() && File(p).exists()) startVideo(p) else setBg(gradientDrawable())
             }
         }
+        updateHeaderContrast()
     }
 
     private fun gradientDrawable(): Drawable {
@@ -662,7 +691,64 @@ class MainActivity : BaseActivity() {
 
     private fun setBg(d: Drawable) {
         bgImage.show(d)
+        shownBg = d
+        updateHeaderContrast()
     }
+
+    /** The wallpaper on screen, to judge how bright it is behind the clock. */
+    private var shownBg: Drawable? = null
+
+    /**
+     * The clock, date and greeting are plain white, or plain black when the wallpaper behind
+     * them is (nearly) white, measured where each one sits on screen.
+     */
+    private fun updateHeaderContrast() {
+        for (v in listOf(clock, date, greeting)) {
+            v.setTextColor(if (isLightBehind(v)) Color.BLACK else Color.WHITE)
+        }
+    }
+
+    private fun isLightBehind(v: View): Boolean {
+        if (wantVideo != null || v.width == 0) return false
+        val root = bgImage
+        val sw = root.width.toFloat()
+        val sh = root.height.toFloat()
+        if (sw <= 0 || sh <= 0) return false
+        // Where the text is on screen (the header can be shifted up by scrolling).
+        val loc = IntArray(2)
+        v.getLocationInWindow(loc)
+        val rootLoc = IntArray(2)
+        root.getLocationInWindow(rootLoc)
+        val left = (loc[0] - rootLoc[0]).toFloat()
+        val top = (loc[1] - rootLoc[1]).toFloat()
+        val lum = when (val d = shownBg) {
+            is BitmapDrawable -> d.bitmap?.takeIf { !it.isRecycled }?.let { bmp ->
+                // Same center-crop as WallpaperSurface: screen point -> bitmap point.
+                val scale = max(sw / bmp.width, sh / bmp.height)
+                val ox = (bmp.width - sw / scale) / 2f
+                val oy = (bmp.height - sh / scale) / 2f
+                var sum = 0.0
+                var n = 0
+                for (gy in 0 until 6) for (gx in 0 until 16) {
+                    val x = (ox + (left + v.width * (gx + 0.5f) / 16f) / scale).toInt().coerceIn(0, bmp.width - 1)
+                    val y = (oy + (top + v.height * (gy + 0.5f) / 6f) / scale).toInt().coerceIn(0, bmp.height - 1)
+                    sum += luminance(bmp.getPixel(x, y))
+                    n++
+                }
+                sum / n
+            } ?: return false
+            is ColorDrawable -> luminance(d.color)
+            is GradientDrawable -> (luminance(prefs.int("bgColor1")) + luminance(prefs.int("bgColor2"))) / 2
+            else -> return false
+        }
+        // The "Darken background" layer sits between the wallpaper and the text.
+        val darkened = lum * (1 - prefs.int("bgDim") / 100.0)
+        return darkened > LIGHT_BACKGROUND
+    }
+
+    /** Perceived brightness, 0 (black) to 1 (white). */
+    private fun luminance(c: Int): Double =
+        (0.2126 * Color.red(c) + 0.7152 * Color.green(c) + 0.0722 * Color.blue(c)) / 255.0
 
     private fun loadBgImage(path: String, sig: String) {
         val dm = resources.displayMetrics

@@ -4,10 +4,32 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
+| [1.2](#12--2026-12-19) | 2026-12-19 | Clock and date in plain white (black on white wallpapers); slideshow timer that actually cycles |
 | [1.1](#11--2026-12-19) | 2026-12-19 | Faster start and Home button, lower memory pressure, side-by-side test build, clock/date and icon fixes |
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
-Both versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+
+---
+
+## 1.2 — 2026-12-19
+
+### Changed
+
+- **The clock, date and greeting are now plain white, or plain black on a (nearly) white wallpaper.** They used to use the "Text color" setting. Each time the wallpaper changes (and when the header moves), the launcher measures the brightness of the wallpaper behind each of the three, at the spot where it sits on screen. It uses the same center-crop as the wallpaper surface and takes the "Darken background" setting into account. Above 0.8 (on a 0 = black to 1 = white scale) the text turns black; otherwise it stays white. Solid colors and gradients are judged by their colors, and video wallpapers always get white. The "Text color" setting still applies to app names, row titles and the header icons. (`MainActivity.updateHeaderContrast()` / `isLightBehind()`)
+
+### Fixed
+
+- **Slideshow and online wallpapers now change on schedule.** Before, the "Change wallpaper every" timer restarted from zero every time you came back to the home screen, so the picture only changed if you stayed on the home screen for the whole interval. Since you're usually in an app, it hardly ever changed. Now:
+  - The time of the last change is saved (`bgChangedAt`).
+  - When you come back Home and the interval has passed, the next picture cross-fades in straight away. Otherwise it changes when the remaining time runs out.
+  - Changing the interval takes effect at once.
+  - This applies to "Slideshow (cycle your gallery)" and to the Bing, Wikimedia, NASA and Reddit sources. (`MainActivity.scheduleRotation()`)
+- **The slideshow continues where it left off.** It used to start again from the first picture whenever the launcher restarted or the gallery changed. The current position is now saved (`slideIndex`).
+
+### How to use the slideshow
+
+TV: Settings → Background → **Background type: "Slideshow (cycle your gallery)"**, then **"Change wallpaper every"** (1–240 minutes). It cycles through every picture you've added to your wallpaper gallery from the phone page, from a USB drive or from a link. The phone page has the same two settings.
 
 ---
 
