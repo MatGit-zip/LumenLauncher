@@ -2,6 +2,8 @@
 
 A fully customizable home screen for Amazon Fire TV (also works on Android TV / Google TV).
 
+What changed in each version: see [CHANGELOG.md](CHANGELOG.md). APKs for every version are on the [Releases](https://github.com/MatGit-zip/LumenLauncher/releases) page.
+
 ## What you can customize
 
 **Background**
