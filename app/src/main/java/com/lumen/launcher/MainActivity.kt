@@ -357,25 +357,22 @@ class MainActivity : BaseActivity() {
         val accent = prefs.int("accentColor")
         val scale = prefs.int("textScale") / 100f
         val tf = typeface()
-        val shadow = if (prefs.bool("textShadow")) 8f else 0f
+        // No shadow on the clock, date and greeting: it showed as a dark box behind the text.
 
         greeting.visibility = if (prefs.bool("showGreeting")) View.VISIBLE else View.INVISIBLE
         greeting.setTextColor(tc)
         greeting.typeface = Typeface.create(tf, Typeface.BOLD)
         greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * scale)
-        greeting.setShadowLayer(shadow, 0f, 2f, 0xAA000000.toInt())
 
         clock.visibility = if (prefs.bool("showClock")) View.VISIBLE else View.GONE
         clock.setTextColor(tc)
         clock.typeface = tf
         clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, prefs.int("clockSize").toFloat())
-        clock.setShadowLayer(shadow, 0f, 2f, 0xAA000000.toInt())
 
         date.visibility = if (prefs.bool("showDate")) View.VISIBLE else View.GONE
         date.setTextColor(tc)
         date.typeface = tf
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * scale)
-        date.setShadowLayer(shadow, 0f, 1.5f, 0xAA000000.toInt())
 
         btnSystem.visibility = if (prefs.bool("showSystemButton")) View.VISIBLE else View.GONE
         network.visibility = if (prefs.bool("showNetwork")) View.VISIBLE else View.GONE
