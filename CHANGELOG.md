@@ -4,12 +4,44 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
+| [1.4](#14--2026-12-19) | 2026-12-19 | Copy your whole setup (settings, favorites, wallpapers, icons) to another TV over ADB |
 | [1.3](#13--2026-12-19) | 2026-12-19 | Settings and network icons switch white/black with the clock; clock, date and icons always match |
 | [1.2](#12--2026-12-19) | 2026-12-19 | Clock and date in plain white (black on white wallpapers); slideshow timer that actually cycles; no tile shadow by default |
 | [1.1](#11--2026-12-19) | 2026-12-19 | Faster start and Home button, lower memory pressure, side-by-side test build, clock/date and icon fixes |
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
 All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+
+---
+
+## 1.4 — 2026-12-19
+
+### Added
+
+- **Copy your whole setup to another TV.** Lumen can export everything that makes up your home screen into a single file, and import it on another TV:
+  - every setting
+  - favorites and their order, plus the all-apps order
+  - renamed and hidden apps
+  - the wallpaper gallery, the video wallpaper and custom app artwork
+
+  Nothing needs to be pressed on either TV, so the source TV can even be asleep. This is how the living-room setup was copied to a second Fire TV (Fire TV Stick 3rd gen, Fire OS 7). (`Backup.kt`)
+
+  ```
+  # on the TV you copy from
+  adb shell am broadcast -a com.lumen.launcher.EXPORT -n com.lumen.launcher/.SetupReceiver
+  adb pull /sdcard/Download/com.lumen.launcher-setup.zip
+  # on the TV you copy to
+  adb push com.lumen.launcher-setup.zip /sdcard/Download/
+  adb shell pm grant com.lumen.launcher android.permission.READ_EXTERNAL_STORAGE
+  adb shell am broadcast -a com.lumen.launcher.IMPORT -n com.lumen.launcher/.SetupReceiver
+  ```
+
+  - Settings keep their types, and file paths inside them are rewritten for the new device.
+  - The phone-page access key is never copied; each TV keeps its own.
+  - Favorites for apps that aren't installed on the new TV are kept but not shown, and appear once the app is installed.
+  - Only the ADB shell can trigger an export or import: the receiver requires the `DUMP` permission, which ordinary apps can't get.
+  - Import reads a file that ADB put in Download/, which works on Fire OS 5–7 (Android 9 and older) with the storage permission. Android 11 and newer don't allow an app to read that file, but exporting works on every version.
+- `--es path <file>` on either broadcast to use another file than `/sdcard/Download/<package>-setup.zip`.
 
 ---
 

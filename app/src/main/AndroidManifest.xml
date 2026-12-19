@@ -65,6 +65,17 @@
             android:exported="false"
             android:screenOrientation="landscape" />
 
+        <!-- Export/import the whole setup over ADB. DUMP: only the ADB shell can send these. -->
+        <receiver
+            android:name=".SetupReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.lumen.launcher.EXPORT" />
+                <action android:name="com.lumen.launcher.IMPORT" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".HomeButtonService"
             android:exported="true"
