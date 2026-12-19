@@ -13,6 +13,13 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        manifestPlaceholders["homeCategory"] = "android.intent.category.HOME"
+        buildConfigField("int", "WEB_PORT", "8765")
+        buildConfigField("boolean", "PERF_LOG", "false")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
@@ -20,6 +27,17 @@ android {
             isMinifyEnabled = false
             // Signed with the debug key so the APK can be sideloaded without extra setup.
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // Side-by-side test build ("Lumen Lab"): own package, not a home screen, no Home-button
+        // service, its own phone-page port, so it never interferes with the installed launcher.
+        create("lab") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".lab"
+            versionNameSuffix = "-lab"
+            manifestPlaceholders["homeCategory"] = "android.intent.category.DEFAULT"
+            buildConfigField("int", "WEB_PORT", "8766")
+            buildConfigField("boolean", "PERF_LOG", "true")
+            matchingFallbacks += "release"
         }
     }
 

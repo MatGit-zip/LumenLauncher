@@ -303,7 +303,7 @@ class WebConfigServer private constructor(private val ctx: Context) {
     }
 
     companion object {
-        const val PORT = 8765
+        val PORT = BuildConfig.WEB_PORT
 
         @Volatile private var instance: WebConfigServer? = null
 
