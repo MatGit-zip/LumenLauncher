@@ -81,7 +81,7 @@ object Schema {
         bool("showLabels", "Show app names", TILES, true),
         int("focusScale", "Zoom on focus", TILES, 110, 100, 130, 2, "%"),
         int("focusBorder", "Focus border width", TILES, 3, 0, 10, 1, "dp"),
-        bool("focusGlow", "Shadow on focus", TILES, true),
+        bool("focusGlow", "Shadow on focus", TILES, false),
 
         // Look
         color("accentColor", "Accent / focus color", LOOK, 0xFF4FC3F7),

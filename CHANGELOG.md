@@ -4,7 +4,7 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
-| [1.2](#12--2026-12-19) | 2026-12-19 | Clock and date in plain white (black on white wallpapers); slideshow timer that actually cycles |
+| [1.2](#12--2026-12-19) | 2026-12-19 | Clock and date in plain white (black on white wallpapers); slideshow timer that actually cycles; no tile shadow by default |
 | [1.1](#11--2026-12-19) | 2026-12-19 | Faster start and Home button, lower memory pressure, side-by-side test build, clock/date and icon fixes |
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
@@ -17,6 +17,7 @@ All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you ins
 ### Changed
 
 - **The clock, date and greeting are now plain white, or plain black on a (nearly) white wallpaper.** They used to use the "Text color" setting. Each time the wallpaper changes (and when the header moves), the launcher measures the brightness of the wallpaper behind each of the three, at the spot where it sits on screen. It uses the same center-crop as the wallpaper surface and takes the "Darken background" setting into account. Above 0.8 (on a 0 = black to 1 = white scale) the text turns black; otherwise it stays white. Solid colors and gradients are judged by their colors, and video wallpapers always get white. The "Text color" setting still applies to app names, row titles and the header icons. (`MainActivity.updateHeaderContrast()` / `isLightBehind()`)
+- **No shadow under app tiles by default.** "Shadow on focus" (App tiles section) now defaults to off, and the "cinematic" and "grid" presets no longer turn it on. You can still switch it on in settings. Existing installs keep their stored value, so if you applied a preset earlier, turn it off under App tiles → Shadow on focus.
 
 ### Fixed
 
