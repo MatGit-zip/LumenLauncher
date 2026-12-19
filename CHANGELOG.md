@@ -4,11 +4,22 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
+| [1.3](#13--2026-12-19) | 2026-12-19 | Settings and network icons switch white/black with the clock; clock, date and icons always match |
 | [1.2](#12--2026-12-19) | 2026-12-19 | Clock and date in plain white (black on white wallpapers); slideshow timer that actually cycles; no tile shadow by default |
 | [1.1](#11--2026-12-19) | 2026-12-19 | Faster start and Home button, lower memory pressure, side-by-side test build, clock/date and icon fixes |
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
 All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+
+---
+
+## 1.3 — 2026-12-19
+
+### Changed
+
+- **The header icons (network, system settings, launcher settings) now switch between plain white and plain black too**, like the clock. Before, they used the "Text color" setting and were hard to see on bright wallpapers.
+- **The clock, date and these icons share one decision**, so they're always the same color. In 1.2 the clock and the date were judged separately, so on a wallpaper that's bright behind the time but darker behind the date (or the other way round), they could end up different colors. Now the launcher averages the wallpaper's brightness behind all of them, after "Darken background", and uses black above 0.8, otherwise white. The greeting on the left still decides on its own. (`MainActivity.updateHeaderContrast()`, `contrastColor()`, `brightnessBehind()`)
+- The "Text color" setting no longer affects the header. It still applies to app names and row titles.
 
 ---
 

@@ -12,7 +12,7 @@ android {
         minSdk = 22          // Fire OS 5 and newer (every Fire TV still in use)
         targetSdk = 34
         versionCode = 1
-        versionName = "1.2"
+        versionName = "1.3"
         manifestPlaceholders["homeCategory"] = "android.intent.category.HOME"
         buildConfigField("int", "WEB_PORT", "8765")
         buildConfigField("boolean", "PERF_LOG", "false")

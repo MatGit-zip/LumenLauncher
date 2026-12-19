@@ -383,7 +383,6 @@ class MainActivity : BaseActivity() {
     private fun typeface(): Typeface = Typeface.create(prefs.str("font"), Typeface.NORMAL)
 
     private fun applyLook() {
-        val tc = prefs.int("textColor")
         val accent = prefs.int("accentColor")
         val scale = prefs.int("textScale") / 100f
         val tf = typeface()
@@ -403,7 +402,6 @@ class MainActivity : BaseActivity() {
 
         btnSystem.visibility = if (prefs.bool("showSystemButton")) View.VISIBLE else View.GONE
         network.visibility = if (prefs.bool("showNetwork")) View.VISIBLE else View.GONE
-        network.setColorFilter(tc)
 
         val shadeAmount = prefs.int("bottomShade")
         shade.visibility = if (shadeAmount > 0) View.VISIBLE else View.GONE
@@ -412,7 +410,6 @@ class MainActivity : BaseActivity() {
             intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(shadeAmount * 255 / 100, 0, 0, 0)),
         )
         for (b in listOf(network, btnSystem, btnSettings)) {
-            b.setColorFilter(tc)
             b.background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -699,21 +696,32 @@ class MainActivity : BaseActivity() {
     private var shownBg: Drawable? = null
 
     /**
-     * The clock, date and greeting are plain white, or plain black when the wallpaper behind
-     * them is (nearly) white, measured where each one sits on screen.
+     * The clock, date and header buttons are plain white, or plain black when the wallpaper
+     * behind them is (nearly) white. They share one decision (from the average brightness
+     * behind all of them) so they always match; the greeting, on the other side, has its own.
      */
     private fun updateHeaderContrast() {
-        for (v in listOf(clock, date, greeting)) {
-            v.setTextColor(if (isLightBehind(v)) Color.BLACK else Color.WHITE)
-        }
+        val right = listOf(clock, date, network, btnSystem, btnSettings).filter { it.visibility == View.VISIBLE }
+        val c = contrastColor(right)
+        clock.setTextColor(c)
+        date.setTextColor(c)
+        for (b in listOf(network, btnSystem, btnSettings)) b.setColorFilter(c)
+        greeting.setTextColor(contrastColor(listOf(greeting)))
     }
 
-    private fun isLightBehind(v: View): Boolean {
-        if (wantVideo != null || v.width == 0) return false
+    private fun contrastColor(views: List<View>): Int {
+        val values = views.mapNotNull { brightnessBehind(it) }
+        if (values.isEmpty()) return Color.WHITE
+        return if (values.average() > LIGHT_BACKGROUND) Color.BLACK else Color.WHITE
+    }
+
+    /** How bright (0-1) the wallpaper is behind [v], after darkening; null if unknown (e.g. video). */
+    private fun brightnessBehind(v: View): Double? {
+        if (wantVideo != null || v.width == 0) return null
         val root = bgImage
         val sw = root.width.toFloat()
         val sh = root.height.toFloat()
-        if (sw <= 0 || sh <= 0) return false
+        if (sw <= 0 || sh <= 0) return null
         // Where the text is on screen (the header can be shifted up by scrolling).
         val loc = IntArray(2)
         v.getLocationInWindow(loc)
@@ -736,14 +744,13 @@ class MainActivity : BaseActivity() {
                     n++
                 }
                 sum / n
-            } ?: return false
+            } ?: return null
             is ColorDrawable -> luminance(d.color)
             is GradientDrawable -> (luminance(prefs.int("bgColor1")) + luminance(prefs.int("bgColor2"))) / 2
-            else -> return false
+            else -> return null
         }
         // The "Darken background" layer sits between the wallpaper and the text.
-        val darkened = lum * (1 - prefs.int("bgDim") / 100.0)
-        return darkened > LIGHT_BACKGROUND
+        return lum * (1 - prefs.int("bgDim") / 100.0)
     }
 
     /** Perceived brightness, 0 (black) to 1 (white). */
