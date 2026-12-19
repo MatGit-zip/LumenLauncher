@@ -1,10 +1,13 @@
 package com.lumen.launcher
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
+import android.os.Handler
+import android.os.Looper
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
@@ -20,7 +23,7 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.min
 
 /** Everything about how tiles look, computed from settings once per refresh. */
-class TileLook(
+data class TileLook(
     val cardW: Int,
     val cardH: Int,
     val radius: Float,
@@ -38,11 +41,19 @@ class TileLook(
     val iconPadding: Float,
     val shadow: Boolean,
     val iconRadius: Int,
-)
+) {
+    /** For "did anything change?" checks: Typeface has no useful equals, so compare its style. */
+    fun signature(): String = copy(typeface = Typeface.DEFAULT).toString() + typeface.style + typeface.hashCode()
+}
 
 sealed class HomeItem(val id: Long) {
-    class Header(val title: String, key: String) : HomeItem(("h:$key").hashCode().toLong())
-    class App(val entry: AppEntry, val section: String) : HomeItem(("$section:${entry.pkg}").hashCode().toLong())
+    abstract fun signature(): String
+    class Header(val title: String, key: String) : HomeItem(("h:$key").hashCode().toLong()) {
+        override fun signature() = "h|$id|$title"
+    }
+    class App(val entry: AppEntry, val section: String) : HomeItem(("$section:${entry.pkg}").hashCode().toLong()) {
+        override fun signature() = "a|$section|$entry"
+    }
 }
 
 class TileHolder(
@@ -55,6 +66,11 @@ class TileHolder(
 ) : RecyclerView.ViewHolder(root) {
     var look: TileLook? = null
     var section = ""
+    /** Which artwork this holder is waiting for, so a late background render can't land on a recycled tile. */
+    var iconKey: String? = null
+    /** The look/moving state the card's drawables were built for (rebuilt only when that changes). */
+    var styledFor: TileLook? = null
+    var styledMoving = false
 }
 
 class HeaderHolder(val text: TextView) : RecyclerView.ViewHolder(text) {
@@ -76,9 +92,15 @@ class HomeAdapter(
     var movingPkg: String? = null
     var movingSection = "fav"
 
+    /** Renders artwork that isn't cached yet, so scrolling never waits on it. */
+    private val iconPool = backgroundExecutor(2)
+    private val main = Handler(Looper.getMainLooper())
+
     init {
         setHasStableIds(true)
     }
+
+    fun shutdown() = iconPool.shutdownNow()
 
     override fun getItemId(position: Int) = items[position].id
     override fun getItemCount() = items.size
@@ -152,18 +174,70 @@ class HomeAdapter(
             lp.height = l.cardH
             holder.card.layoutParams = lp
         }
-        holder.card.background = GradientDrawable().apply {
-            cornerRadius = l.radius
-            setColor(l.tileBg)
-        }
-        holder.card.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, l.radius)
+        val moving = movingPkg == e.pkg && item.section == movingSection
+        if (holder.styledFor != l || holder.styledMoving != moving) {
+            holder.styledFor = l
+            holder.styledMoving = moving
+            holder.card.background = GradientDrawable().apply {
+                cornerRadius = l.radius
+                setColor(l.tileBg)
+            }
+            holder.card.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, l.radius)
+                }
+            }
+            holder.card.clipToOutline = true
+            holder.border.background = GradientDrawable().apply {
+                cornerRadius = l.radius
+                setColor(Color.TRANSPARENT)
+                if (moving) setStroke(dp(4), l.accent, dp(10).toFloat(), dp(6).toFloat())
+                else setStroke(l.border, l.accent)
             }
         }
-        holder.card.clipToOutline = true
 
-        val (bmp, fill) = IconLoader.load(ctx, e, l.style, l.cardW, l.cardH, l.iconRadius)
+        val key = IconLoader.key(e, l.style, l.cardW, l.cardH, l.iconRadius)
+        holder.iconKey = key
+        val cached = IconLoader.peek(key)
+        if (cached != null) {
+            showArt(holder, e, l, cached.first, cached.second)
+        } else {
+            // Not rendered yet: show the empty card now, the artwork as soon as it's ready.
+            holder.image.setImageDrawable(null)
+            holder.inner.visibility = View.GONE
+            iconPool.execute {
+                val (bmp, fill) = try {
+                    IconLoader.load(ctx, e, l.style, l.cardW, l.cardH, l.iconRadius)
+                } catch (_: Exception) {
+                    return@execute
+                }
+                main.post {
+                    if (holder.iconKey == key) {
+                        showArt(holder, e, l, bmp, fill)
+                        updateElevation(holder, holder.root.hasFocus())
+                    }
+                }
+            }
+        }
+
+        holder.label.apply {
+            visibility = if (l.showLabels) View.VISIBLE else View.GONE
+            text = e.label
+            setTextColor(l.text)
+            typeface = l.typeface
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * l.textScale)
+            setPadding(0, dp(6), 0, 0)
+            setShadowLayer(if (l.shadow) 5f else 0f, 0f, 1.5f, 0xAA000000.toInt())
+        }
+
+        holder.root.contentDescription = e.label
+        holder.root.setOnClickListener { onOpen(e) }
+        holder.root.setOnLongClickListener { onMenu(e, item.section); true }
+        holder.root.setOnFocusChangeListener { _, f -> applyFocus(holder, f, moving, true) }
+        applyFocus(holder, holder.root.hasFocus(), moving, false)
+    }
+
+    private fun showArt(holder: TileHolder, e: AppEntry, l: TileLook, bmp: Bitmap, fill: Boolean) {
         holder.image.setImageDrawable(BitmapDrawable(ctx.resources, bmp))
         if (fill) {
             holder.image.scaleType = ImageView.ScaleType.CENTER_CROP
@@ -189,28 +263,6 @@ class HomeAdapter(
             }
         }
 
-        holder.label.apply {
-            visibility = if (l.showLabels) View.VISIBLE else View.GONE
-            text = e.label
-            setTextColor(l.text)
-            typeface = l.typeface
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * l.textScale)
-            setPadding(0, dp(6), 0, 0)
-            setShadowLayer(if (l.shadow) 5f else 0f, 0f, 1.5f, 0xAA000000.toInt())
-        }
-
-        val moving = movingPkg == e.pkg && item.section == movingSection
-        holder.border.background = GradientDrawable().apply {
-            cornerRadius = l.radius
-            setColor(Color.TRANSPARENT)
-            if (moving) setStroke(dp(4), l.accent, dp(10).toFloat(), dp(6).toFloat())
-            else setStroke(l.border, l.accent)
-        }
-        holder.root.contentDescription = e.label
-        holder.root.setOnClickListener { onOpen(e) }
-        holder.root.setOnLongClickListener { onMenu(e, item.section); true }
-        holder.root.setOnFocusChangeListener { _, f -> applyFocus(holder, f, moving, true) }
-        applyFocus(holder, holder.root.hasFocus(), moving, false)
     }
 
     /** Fades the all-apps rows in or out without rebinding. */
@@ -231,10 +283,7 @@ class HomeAdapter(
         val s = if (focused) l.focusScale else 1f
         h.border.visibility = if (focused || moving) View.VISIBLE else View.INVISIBLE
         h.root.translationZ = if (focused) 1f else 0f
-        // A shadow behind a see-through tile shows up as a dark box, so only lift opaque tiles.
-        val opaque = h.inner.visibility == View.GONE && h.image.scaleType == ImageView.ScaleType.CENTER_CROP ||
-            Color.alpha(l.tileBg) == 255
-        h.card.elevation = if (focused && opaque) l.glow else 0f
+        updateElevation(h, focused)
         h.label.alpha = if (focused || !l.showLabels) 1f else 0.8f
         if (animate) {
             h.root.animate().scaleX(s).scaleY(s).setDuration(140).start()
@@ -242,6 +291,14 @@ class HomeAdapter(
             h.root.scaleX = s
             h.root.scaleY = s
         }
+    }
+
+    private fun updateElevation(h: TileHolder, focused: Boolean) {
+        val l = h.look ?: look
+        // A shadow behind a see-through tile shows up as a dark box, so only lift opaque tiles.
+        val opaque = h.image.drawable != null && h.inner.visibility == View.GONE &&
+            h.image.scaleType == ImageView.ScaleType.CENTER_CROP || Color.alpha(l.tileBg) == 255
+        h.card.elevation = if (focused && opaque) l.glow else 0f
     }
 
     private fun dp(v: Int) = Dialogs.dp(ctx, v)

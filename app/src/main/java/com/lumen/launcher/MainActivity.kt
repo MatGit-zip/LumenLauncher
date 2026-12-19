@@ -65,6 +65,10 @@ class MainActivity : BaseActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
+    /** App list + icon rendering, kept off the UI thread (and off [io], which may wait on the network). */
+    private val worker = backgroundExecutor()
+    private var gridGen = 0
+    private var gridSig: String? = null
     private var movingPkg: String? = null
     private var movingSection = "fav"
     private var lastOnlineError = ""
@@ -86,6 +90,7 @@ class MainActivity : BaseActivity() {
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             IconLoader.clear()
+            gridSig = null
             scheduleRefresh()
         }
     }
@@ -163,6 +168,9 @@ class MainActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // The wallpaper surface covers the whole screen (and paints black itself when empty), so the
+        // window's own black background would only be one more full-screen fill on every frame.
+        window.decorView.post { window.setBackgroundDrawable(null) }
         prefs = Prefs(this)
         store = AppStore(this)
 
@@ -264,11 +272,37 @@ class MainActivity : BaseActivity() {
         handler.removeCallbacksAndMessages(null)
         releasePlayer()
         io.shutdownNow()
+        worker.shutdownNow()
+        adapter.shutdown()
         super.onDestroy()
+    }
+
+    private var stopped = false
+    /** The picture on screen now, and the one to bring back after [onTrimMemory] dropped it. */
+    private var shownBgPath: String? = null
+    private var restoreBgPath: String? = null
+
+    /**
+     * When the TV runs low on memory while another app is in front, give back the big things
+     * (the 4K wallpaper is ~33 MB, the icon cache a few MB) so Android is less likely to kill
+     * the launcher outright, which would make the next Home press a slow cold start.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        if (stopped && level >= TRIM_MEMORY_MODERATE) {
+            bgImage.release()
+            currentBg = "" // reload the wallpaper on the way back
+            restoreBgPath = shownBgPath
+            IconLoader.clear()
+            gridSig = null
+            if (BuildConfig.PERF_LOG) android.util.Log.i("LumenPerf", "trimmed memory (level $level)")
+        }
     }
 
     override fun onStart() {
         super.onStart()
+        stopped = false
         handler.post(clockTick)
         if (prefs.str("bgType") in ROTATING) {
             handler.removeCallbacks(slideRunnable)
@@ -278,6 +312,7 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onStop() {
+        stopped = true
         handler.removeCallbacks(clockTick)
         handler.removeCallbacks(slideRunnable)
         releasePlayer()
@@ -307,10 +342,12 @@ class MainActivity : BaseActivity() {
     }
 
     private fun refresh() {
+        val t0 = System.nanoTime()
         applyLook()
         applyBackground()
         rebuildGrid()
         updateClock()
+        if (BuildConfig.PERF_LOG) android.util.Log.i("LumenPerf", "refresh ui=${(System.nanoTime() - t0) / 1000}us")
     }
 
     private fun typeface(): Typeface = Typeface.create(prefs.str("font"), Typeface.NORMAL)
@@ -399,7 +436,36 @@ class MainActivity : BaseActivity() {
         )
     }
 
+    /**
+     * Builds the tile list on [worker] (querying installed apps takes ~20 ms, and rendering
+     * banners 5-150 ms each), then hands it to the UI thread. Favorites' artwork is rendered
+     * before the list is shown so the first frame is complete; the rest is pre-rendered after.
+     * If nothing changed (the usual case when coming back Home), the grid isn't touched at all.
+     */
     private fun rebuildGrid() {
+        val gen = ++gridGen
+        val look = computeLook()
+        val favLook = computeLook(favorites = true)
+        val cols = prefs.int("columns")
+        val t0 = System.nanoTime()
+        worker.execute {
+            val items = buildItems()
+            val apps = items.filterIsInstance<HomeItem.App>()
+            fun warm(list: List<HomeItem.App>) = list.forEach {
+                if (gen != gridGen) return
+                val l = if (it.section == "fav") favLook else look
+                IconLoader.load(this, it.entry, l.style, l.cardW, l.cardH, l.iconRadius)
+            }
+            warm(apps.filter { it.section == "fav" })
+            runOnUiThread {
+                if (gen == gridGen && !isDestroyed) applyItems(items, look, favLook, cols)
+                if (BuildConfig.PERF_LOG) android.util.Log.i("LumenPerf", "grid ready ${(System.nanoTime() - t0) / 1000}us")
+            }
+            warm(apps.filter { it.section != "fav" })
+        }
+    }
+
+    private fun buildItems(): MutableList<HomeItem> {
         val apps = AppRepository.load(this)
         val favs = store.favorites()
         val byPkg = apps.associateBy { it.pkg }
@@ -427,14 +493,21 @@ class MainActivity : BaseActivity() {
             items.clear()
             items += HomeItem.Header("Nothing to show. Press the palette button above to choose what appears here.", "empty")
         }
+        return items
+    }
 
-        layoutManager.spanCount = prefs.int("columns")
+    private fun applyItems(items: MutableList<HomeItem>, look: TileLook, favLook: TileLook, cols: Int) {
         applyTopSpace()
-        adapter.look = computeLook()
-        adapter.favLook = computeLook(favorites = true)
-        adapter.allHidden = shouldHideAll(currentFocus)
+        // Same apps, names, icons and look as what's on screen: skip the rebind entirely.
+        val sig = items.joinToString("\n") { it.signature() } + "\n" + look.signature() + favLook.signature() + cols
+        if (sig == gridSig && grid.adapter != null) return
+        gridSig = sig
+        layoutManager.spanCount = cols
+        adapter.look = look
+        adapter.favLook = favLook
         adapter.movingPkg = movingPkg
         adapter.items = items
+        adapter.allHidden = shouldHideAll(currentFocus)
         if (grid.adapter == null) grid.adapter = adapter else adapter.notifyDataSetChanged()
 
         if (firstLoad) {
@@ -535,7 +608,7 @@ class MainActivity : BaseActivity() {
     private fun bgSignature(): String =
         listOf("bgType", "bgColor1", "bgColor2", "bgGradient", "bgBlur", "bgImage", "bgVideo", "slideshowVersion",
             "redditSub", "redditSort", "redditClientId")
-            .joinToString("|") { prefs.sp.all[it].toString() }
+            .let { keys -> val all = prefs.sp.all; keys.joinToString("|") { all[it].toString() } }
 
     private fun applyBackground() {
         dim.setBackgroundColor(Color.argb(prefs.int("bgDim") * 255 / 100, 0, 0, 0))
@@ -544,6 +617,14 @@ class MainActivity : BaseActivity() {
         currentBg = sig
         handler.removeCallbacks(slideRunnable)
         stopVideo()
+        // Coming back after a low-memory trim: show the same picture again rather than advancing.
+        val restore = restoreBgPath?.takeIf { File(it).exists() && prefs.str("bgType") in ROTATING }
+        restoreBgPath = null
+        if (restore != null) {
+            loadBgImage(restore, sig)
+            handler.postDelayed(slideRunnable, prefs.int("slideshowMinutes") * 60_000L)
+            return
+        }
         when (prefs.str("bgType")) {
             "color" -> setBg(ColorDrawable(prefs.int("bgColor1")))
             "gradient" -> setBg(gradientDrawable())
@@ -594,7 +675,10 @@ class MainActivity : BaseActivity() {
             val bmp = Media.decodeCover(path, bgImage.bufferWidth, bgImage.bufferHeight) ?: return@execute
             val out = if (blur > 0) Media.blur(bmp, blur) else bmp
             runOnUiThread {
-                if (!isFinishing && currentBg == sig) setBg(BitmapDrawable(resources, out))
+                if (!isFinishing && currentBg == sig) {
+                    shownBgPath = path
+                    setBg(BitmapDrawable(resources, out))
+                }
             }
         }
     }
@@ -721,6 +805,7 @@ class MainActivity : BaseActivity() {
         movingSection = section
         adapter.movingPkg = pkg
         adapter.movingSection = section
+        gridSig = null
         adapter.notifyDataSetChanged()
         moveHint.visibility = View.VISIBLE
         val pos = adapter.items.indexOfFirst { it is HomeItem.App && it.section == section && it.entry.pkg == pkg }
@@ -754,6 +839,7 @@ class MainActivity : BaseActivity() {
         movingPkg = null
         adapter.movingPkg = null
         moveHint.visibility = View.GONE
+        gridSig = null // the dashed "moving" border must be redrawn away
         refresh()
     }
 

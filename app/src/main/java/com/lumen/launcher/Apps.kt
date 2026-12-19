@@ -83,6 +83,15 @@ object AppRepository {
     }
 }
 
+/** Single-purpose worker threads at background priority, so they never slow down scrolling. */
+fun backgroundExecutor(threads: Int = 1): java.util.concurrent.ExecutorService =
+    java.util.concurrent.Executors.newFixedThreadPool(threads) { r ->
+        Thread {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            r.run()
+        }.apply { name = "lumen-bg" }
+    }
+
 /** Renders app artwork (custom image, TV banner or icon) into cached bitmaps. */
 object IconLoader {
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
@@ -94,9 +103,17 @@ object IconLoader {
 
     /** Returns the bitmap and whether it is full-bleed artwork (true) or a plain icon (false). */
     /** [iconRadius] rounds plain icons' corners, as a % of the icon size (0 = as the app ships it). */
+    fun key(e: AppEntry, style: String, w: Int, h: Int, iconRadius: Int = 0) =
+        "${e.pkg}|$style|${e.customIcon}|$w|$h|$iconRadius"
+
+    /** The cached artwork for [key], or null if it still has to be rendered (never blocks). */
+    fun peek(key: String): Pair<Bitmap, Boolean>? =
+        cache.get(key)?.let { it to (synchronized(fills) { fills[key] } ?: false) }
+
+    /** Safe to call from any thread. */
     fun load(ctx: Context, e: AppEntry, style: String, w: Int, h: Int, iconRadius: Int = 0): Pair<Bitmap, Boolean> {
-        val key = "${e.pkg}|$style|${e.customIcon}|$w|$h|$iconRadius"
-        cache.get(key)?.let { return it to (synchronized(fills) { fills[key] } ?: false) }
+        val key = key(e, style, w, h, iconRadius)
+        peek(key)?.let { return it }
         val (raw, fill) = create(ctx, e, style, w, h)
         val bmp = if (!fill && iconRadius > 0) rounded(raw, iconRadius) else raw
         cache.put(key, bmp)

@@ -74,6 +74,14 @@ class WallpaperSurface @JvmOverloads constructor(ctx: Context, attrs: AttributeS
         }
     }
 
+    /** Forgets the pictures (to free memory while in the background); call [show] again before returning. */
+    fun release() {
+        animator?.cancel()
+        current = null
+        previous = null
+        fade = 1f
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
         ready = true
         draw()

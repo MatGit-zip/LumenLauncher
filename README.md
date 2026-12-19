@@ -42,6 +42,10 @@ gradle wrapper          # once, creates ./gradlew
 
 The APK is `app/build/outputs/apk/release/app-release.apk` (signed with the debug key so it installs directly).
 
+### Trying changes without touching your launcher
+
+`./gradlew assembleLab` builds **Lumen Lab** (`app/build/outputs/apk/lab/app-lab.apk`, package `com.lumen.launcher.lab`). It installs next to the real launcher: it is not a Home screen, has no Home-button service, keeps its own settings and serves its phone page on port 8766. Open it from the app list or with `adb shell am start -n com.lumen.launcher.lab/com.lumen.launcher.MainActivity`. It also logs timings under the `LumenPerf` tag (`adb logcat -s LumenPerf`).
+
 ## Installing on the Fire TV
 
 1. Fire TV: *Settings → My Fire TV → Developer options* → turn on **ADB debugging** and **Apps from Unknown Sources** (on newer Fire OS, tap *About → Fire TV Stick* 7 times to reveal Developer options).
