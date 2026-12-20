@@ -4,6 +4,7 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
+| [1.5.1](#151--2026-12-20) | 2026-12-20 | Input switch button sits as close to the customize button as that button is to the clock |
 | [1.5](#15--2026-12-20) | 2026-12-20 | Input switch button: sends your Samsung TV to its own home screen |
 | [1.4](#14--2026-12-19) | 2026-12-19 | Copy your whole setup (settings, favorites, wallpapers, icons) to another TV over ADB |
 | [1.3](#13--2026-12-19) | 2026-12-19 | Settings and network icons switch white/black with the clock; clock, date and icons always match |
@@ -12,6 +13,14 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
 All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+
+---
+
+## 1.5.1 — 2026-12-20
+
+### Changed
+
+- **Input switch button spacing.** The gap between the customize button and the input switch button is now the same as the gap between the clock/date and the customize button (46–47 px on a 1080p screen, measured on the TV), instead of almost twice as wide. The two focus circles still don't cover each other's icons.
 
 ---
 
