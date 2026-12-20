@@ -4,6 +4,7 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
+| [1.5](#15--2026-12-20) | 2026-12-20 | Input switch button: sends your Samsung TV to its own home screen |
 | [1.4](#14--2026-12-19) | 2026-12-19 | Copy your whole setup (settings, favorites, wallpapers, icons) to another TV over ADB |
 | [1.3](#13--2026-12-19) | 2026-12-19 | Settings and network icons switch white/black with the clock; clock, date and icons always match |
 | [1.2](#12--2026-12-19) | 2026-12-19 | Clock and date in plain white (black on white wallpapers); slideshow timer that actually cycles; no tile shadow by default |
@@ -11,6 +12,26 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
 All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+
+---
+
+## 1.5 — 2026-12-20
+
+### Added
+
+- **Input switch button (Samsung TV).** A new button with two circular arrows sits on the far right of the header, after the customize button. Press it and Lumen tells your Samsung TV (Tizen, 2016 and newer) to go to its own home screen, so you can switch to another input or a Samsung app without the Samsung remote. (`SamsungRemote.kt`)
+  - It uses the TV's local remote-control API (`wss://<tv>:8002`, the same one Samsung's SmartThings app uses), so nothing leaves your network. The TV's self-signed certificate is accepted.
+  - **First press:** the Samsung TV asks whether to allow **"Lumen"**. Choose *Allow*. The TV's pairing token is saved, so later presses work at once with no prompt. If you pressed *Deny*, allow it again in the Samsung's *Settings → General → External Device Manager → Device Connection Manager*.
+  - A short message on screen says when the TV can't be reached (off, wrong address) or refused the connection.
+  - The token is stored apart from your settings, so it's not included when you copy your setup to another TV; that TV pairs on its own.
+- Two settings under **Home screen** (TV panel and phone page):
+  - **Show input switch button (Samsung TV)**: shows or hides the button, like the network and system-settings buttons. Off by default, so TVs that aren't plugged into a Samsung don't get it.
+  - **Samsung TV address**: the TV's IP address. Reserve it in your router so it doesn't change.
+- The button turns white or black with the clock and the other header icons, and gets the same focus circle.
+
+### Changed
+
+- New dependency: OkHttp 4.12 (WebSocket and TLS for the Samsung connection).
 
 ---
 

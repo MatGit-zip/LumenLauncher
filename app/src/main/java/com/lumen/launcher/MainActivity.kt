@@ -57,6 +57,7 @@ class MainActivity : BaseActivity() {
     private lateinit var clock: TextView
     private lateinit var date: TextView
     private lateinit var btnSystem: ImageButton
+    private lateinit var btnInput: ImageButton
     private lateinit var btnSettings: ImageButton
     private lateinit var moveHint: TextView
     private lateinit var grid: RecyclerView
@@ -215,6 +216,7 @@ class MainActivity : BaseActivity() {
         date = findViewById(R.id.date)
         btnSystem = findViewById(R.id.btnSystem)
         btnSettings = findViewById(R.id.btnSettings)
+        btnInput = findViewById(R.id.btnInput)
         moveHint = findViewById(R.id.moveHint)
         grid = findViewById(R.id.grid)
 
@@ -236,6 +238,7 @@ class MainActivity : BaseActivity() {
         }
         btnSystem.setOnClickListener { openSystemSettings() }
         network.setOnClickListener { openNetworkSettings() }
+        btnInput.setOnClickListener { SamsungRemote.sendKey(this, prefs.str("samsungIp").trim()) }
         grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = syncHeader()
         })
@@ -245,7 +248,7 @@ class MainActivity : BaseActivity() {
             updateHeaderContrast()
         }
         // Moving onto the header buttons brings the list (and the header) back to the top.
-        for (b in listOf(network, btnSystem, btnSettings)) {
+        for (b in listOf(network, btnSystem, btnSettings, btnInput)) {
             b.setOnFocusChangeListener { _, has -> if (has && grid.canScrollVertically(-1)) grid.smoothScrollToPosition(0) }
         }
 
@@ -402,6 +405,7 @@ class MainActivity : BaseActivity() {
 
         btnSystem.visibility = if (prefs.bool("showSystemButton")) View.VISIBLE else View.GONE
         network.visibility = if (prefs.bool("showNetwork")) View.VISIBLE else View.GONE
+        btnInput.visibility = if (prefs.bool("showInputButton")) View.VISIBLE else View.GONE
 
         val shadeAmount = prefs.int("bottomShade")
         shade.visibility = if (shadeAmount > 0) View.VISIBLE else View.GONE
@@ -409,7 +413,7 @@ class MainActivity : BaseActivity() {
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(shadeAmount * 255 / 100, 0, 0, 0)),
         )
-        for (b in listOf(network, btnSystem, btnSettings)) {
+        for (b in listOf(network, btnSystem, btnSettings, btnInput)) {
             b.background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -701,11 +705,11 @@ class MainActivity : BaseActivity() {
      * behind all of them) so they always match; the greeting, on the other side, has its own.
      */
     private fun updateHeaderContrast() {
-        val right = listOf(clock, date, network, btnSystem, btnSettings).filter { it.visibility == View.VISIBLE }
+        val right = listOf(clock, date, network, btnSystem, btnSettings, btnInput).filter { it.visibility == View.VISIBLE }
         val c = contrastColor(right)
         clock.setTextColor(c)
         date.setTextColor(c)
-        for (b in listOf(network, btnSystem, btnSettings)) b.setColorFilter(c)
+        for (b in listOf(network, btnSystem, btnSettings, btnInput)) b.setColorFilter(c)
         greeting.setTextColor(contrastColor(listOf(greeting)))
     }
 

@@ -1,0 +1,13 @@
+<!-- Two bold circular arrows (input switch), white; tinted at runtime like the other header icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- upper arc, clockwise, arrowhead on the right -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:fillColor="#00000000"
+        android:pathData="M4.6,10.2 A7.6,7.6 0 0 1 17.6,7.4" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M20.6,4.2 L20.9,11.6 L13.9,9.2 Z" />
+    <!-- lower arc, clockwise, arrowhead on the left -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:fillColor="#00000000"
+        android:pathData="M19.4,13.8 A7.6,7.6 0 0 1 6.4,16.6" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M3.4,19.8 L3.1,12.4 L10.1,14.8 Z" />
+</vector>

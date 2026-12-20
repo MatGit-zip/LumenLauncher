@@ -109,6 +109,8 @@ object Schema {
         bool("revealAllApps", "Show all apps only when you scroll down", HOME, false),
         bool("showSystemButton", "Show system settings button", HOME, true),
         bool("showNetwork", "Show network status", HOME, true),
+        bool("showInputButton", "Show input switch button (Samsung TV)", HOME, false),
+        text("samsungIp", "Samsung TV address", HOME, "", "IP address of your Samsung TV, e.g. 192.168.1.50. The input button sends it Home."),
 
         // System
         bool("interceptHome", "Take over the Home button", SYSTEM, true),

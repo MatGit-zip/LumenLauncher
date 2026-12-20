@@ -12,7 +12,7 @@ android {
         minSdk = 22          // Fire OS 5 and newer (every Fire TV still in use)
         targetSdk = 34
         versionCode = 1
-        versionName = "1.4"
+        versionName = "1.5"
         manifestPlaceholders["homeCategory"] = "android.intent.category.HOME"
         buildConfigField("int", "WEB_PORT", "8765")
         buildConfigField("boolean", "PERF_LOG", "false")
@@ -57,4 +57,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
