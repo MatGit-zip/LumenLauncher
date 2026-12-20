@@ -25,8 +25,30 @@ object Media {
     fun galleryFile(ctx: Context, name: String): File? =
         gallery(ctx).firstOrNull { it.name == name }
 
+    /**
+     * Shows [f] now. While the slideshow is on it stays on: the picture is shown and the
+     * slideshow carries on from it (its timer restarts). Otherwise [f] becomes the single
+     * wallpaper. (Before 1.6 picking a picture always switched the slideshow off, so the
+     * wallpaper then never changed again.)
+     */
     fun useWallpaper(ctx: Context, f: File) {
-        Prefs(ctx).sp.edit().putString("bgImage", f.path).putString("bgType", "image").apply()
+        val prefs = Prefs(ctx)
+        if (prefs.str("bgType") == "slideshow" && showInSlideshow(ctx, f)) return
+        prefs.sp.edit().putString("bgImage", f.path).putString("bgType", "image").apply()
+    }
+
+    /** Jumps the running slideshow to [f]. False if [f] isn't in the gallery. */
+    private fun showInSlideshow(ctx: Context, f: File): Boolean {
+        val i = gallery(ctx).indexOfFirst { it.path == f.path }
+        if (i < 0) return false
+        val now = System.currentTimeMillis()
+        Prefs(ctx).sp.edit()
+            .putInt("slideIndex", i)
+            .putLong("bgChangedAt", now)
+            .putString("bgImage", f.path)
+            .putString("slideshowVersion", now.toString())   // redraws the background
+            .apply()
+        return true
     }
 
     fun deleteWallpaper(ctx: Context, f: File) {
@@ -129,7 +151,8 @@ object Media {
                 deleteOwned(ctx, prefs.str("bgVideo"))
                 prefs.sp.edit().putString("bgVideo", out.path).putString("bgType", "video").apply()
             }
-            target == "bg" -> {
+            // A new wallpaper is shown now; a running slideshow keeps going and includes it.
+            target == "bg" -> if (prefs.str("bgType") != "slideshow" || !showInSlideshow(ctx, out)) {
                 prefs.sp.edit().putString("bgImage", out.path).putString("bgType", "image")
                     .putString("slideshowVersion", System.currentTimeMillis().toString()).apply()
             }

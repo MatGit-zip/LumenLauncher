@@ -177,7 +177,9 @@ class SettingsActivity : BaseActivity() {
             }.start()
         }
         dialog = Dialogs.builder(this).setTitle("Wallpaper gallery")
-            .setMessage("OK: use it  ·  Hold OK: delete it")
+            .setMessage(if (prefs.str("bgType") == "slideshow")
+                "Slideshow is on · OK: show it now (the slideshow carries on from it)  ·  Hold OK: delete it"
+                else "OK: use only this one  ·  Hold OK: delete it  ·  \"Slideshow of all\" to cycle them")
             .setView(scroll)
             .setPositiveButton("Add new") { _, _ -> pickMedia("bg", "Add a wallpaper") }
             .setNeutralButton("Slideshow of all") { _, _ -> prefs.put("bgType", "slideshow"); refreshAll() }

@@ -4,6 +4,7 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
+| [1.6](#16--2026-12-20) | 2026-12-20 | The wallpaper slideshow no longer switches itself off when you pick or add a picture |
 | [1.5.1](#151--2026-12-20) | 2026-12-20 | Input switch button sits as close to the customize button as that button is to the clock |
 | [1.5](#15--2026-12-20) | 2026-12-20 | Input switch button: sends your Samsung TV to its own home screen |
 | [1.4](#14--2026-12-19) | 2026-12-19 | Copy your whole setup (settings, favorites, wallpapers, icons) to another TV over ADB |
@@ -13,6 +14,20 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
 All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+
+---
+
+## 1.6 — 2026-12-20
+
+### Fixed
+
+- **The wallpaper stopped changing after you picked a picture.** Choosing a picture in the wallpaper gallery (on the TV or the phone page), or adding a new wallpaper, always switched the background to *Wallpaper (from your gallery)*, a single picture. That quietly turned the slideshow off, so the wallpaper stayed the same until you changed it by hand again. (`Media.kt`)
+  - While the slideshow is on, picking or adding a picture now shows it straight away and the slideshow **carries on from that picture**. Its timer restarts, so you get a full interval before the next change.
+  - With a single wallpaper (slideshow off), picking a picture works as before.
+  - The gallery's hint says which of the two will happen: *"Slideshow is on · OK: show it now (the slideshow carries on from it)"* or *"OK: use only this one · … · Slideshow of all to cycle them"*.
+- Tested on a Fire TV Stick 4K Max with a 1-minute slideshow: added pictures showed at once and the slideshow kept changing every minute afterwards.
+
+To turn the slideshow on: Settings → Background → *Background type* → *Slideshow (cycle your gallery)*, or *Slideshow of all* in the wallpaper gallery. *Change wallpaper every* sets the interval.
 
 ---
 
