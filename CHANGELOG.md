@@ -4,6 +4,7 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
+| [1.8](#18--2026-12-22) | 2026-12-22 | Home button gets back to Lumen much sooner on Fire OS 7 |
 | [1.7](#17--2026-12-22) | 2026-12-22 | Redesigned Customize menu with categories and icons; choose the font of the settings page |
 | [1.6](#16--2026-12-20) | 2026-12-20 | The wallpaper slideshow no longer switches itself off when you pick or add a picture |
 | [1.5.1](#151--2026-12-20) | 2026-12-20 | Input switch button sits as close to the customize button as that button is to the clock |
@@ -15,6 +16,16 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
 All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+
+---
+
+## 1.8 — 2026-12-22
+
+### Improved
+
+- **Faster Home button on older Fire TVs (Fire OS 7 and below).** After a Home press, Android holds back apps that try to open themselves for about 5 seconds, so Amazon's home screen stayed up all that time. Lumen now has the system open it instead, which isn't held back. (`HomeButtonService.kt`)
+  - Without a network connection, Lumen falls back to the old way: slower, but Home still works.
+  - Newer Fire OS versions work as before. No new permissions.
 
 ---
 

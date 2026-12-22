@@ -198,6 +198,7 @@ class MainActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lastShown = android.os.SystemClock.uptimeMillis()
         setContentView(R.layout.activity_main)
         // The wallpaper surface covers the whole screen (and paints black itself when empty), so the
         // window's own black background would only be one more full-screen fill on every frame.
@@ -354,11 +355,13 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        lastShown = android.os.SystemClock.uptimeMillis()
         scheduleRefresh() // picks up apps installed or removed while we were away
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        lastShown = android.os.SystemClock.uptimeMillis()
         val setup = intent.extras?.keySet()?.any { it.startsWith("lumen.") } == true
         handleSetupExtras(intent)
         // Home pressed while already home: jump back to the first app.
@@ -963,5 +966,11 @@ class MainActivity : BaseActivity() {
     } catch (_: Exception) {
         if (!quiet) toast("Not available on this device")
         false
+    }
+
+    companion object {
+        /** When (uptime) Lumen last came, or started coming, to the front; [HomeButtonService] checks it. */
+        @Volatile var lastShown = 0L
+            private set
     }
 }
