@@ -44,6 +44,12 @@ object Schema {
     private fun choice(key: String, label: String, section: String, def: String, vararg options: Pair<String, String>) =
         Setting(key, label, section, SType.CHOICE, def, options = options.toList())
 
+    private val fonts = arrayOf(
+        "sans-serif" to "Sans", "sans-serif-light" to "Sans light", "sans-serif-medium" to "Sans medium",
+        "sans-serif-condensed" to "Condensed", "serif" to "Serif", "monospace" to "Monospace",
+        "casual" to "Casual", "cursive" to "Cursive",
+    )
+
     val all: List<Setting> = listOf(
         // Background
         choice("bgType", "Background type", BACKGROUND, "gradient",
@@ -86,10 +92,8 @@ object Schema {
         // Look
         color("accentColor", "Accent / focus color", LOOK, 0xFF4FC3F7),
         color("textColor", "Text color", LOOK, 0xFFFFFFFF),
-        choice("font", "Font", LOOK, "sans-serif",
-            "sans-serif" to "Sans", "sans-serif-light" to "Sans light", "sans-serif-medium" to "Sans medium",
-            "sans-serif-condensed" to "Condensed", "serif" to "Serif", "monospace" to "Monospace",
-            "casual" to "Casual", "cursive" to "Cursive"),
+        choice("font", "Font", LOOK, "sans-serif", *fonts),
+        choice("settingsFont", "Settings page font", LOOK, "sans-serif", *fonts),
         int("textScale", "Text size", LOOK, 100, 60, 180, 10, "%"),
         bool("textShadow", "Text shadow", LOOK, true),
 

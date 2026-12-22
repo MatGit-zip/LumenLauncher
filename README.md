@@ -21,7 +21,7 @@ What changed in each version: see [CHANGELOG.md](CHANGELOG.md). APKs for every v
 - Custom artwork (any image), rename, hide, add to favorites, reorder favorites, app info, uninstall
 
 **Text & colors**
-- Accent/focus color, text color, 8 fonts, text size, text shadow
+- Accent/focus color, text color, 8 fonts, text size, text shadow, separate font for the settings page
 
 **Home screen**
 - Greeting (automatic or your own text), clock (12/24h, size), date
@@ -81,4 +81,4 @@ Some Fire OS updates restrict this approach; if Home still lands on Amazon's scr
 | OK | Open app | Open option / toggle |
 | Hold OK or Menu ☰ | App options | – |
 | ◀ ▶ | Move | Adjust value |
-| Back | – | Close panel |
+| Back | – | Back to the categories, then close the panel |

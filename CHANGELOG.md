@@ -4,6 +4,7 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 
 | Version | Date | In short |
 |---|---|---|
+| [1.7](#17--2026-12-22) | 2026-12-22 | Redesigned Customize menu with categories and icons; choose the font of the settings page |
 | [1.6](#16--2026-12-20) | 2026-12-20 | The wallpaper slideshow no longer switches itself off when you pick or add a picture |
 | [1.5.1](#151--2026-12-20) | 2026-12-20 | Input switch button sits as close to the customize button as that button is to the clock |
 | [1.5](#15--2026-12-20) | 2026-12-20 | Input switch button: sends your Samsung TV to its own home screen |
@@ -14,6 +15,19 @@ Every version is kept as a git tag and a GitHub release with its APK, so you can
 | [1.0](#10--2026-12-11) | 2026-12-11 | First release: customizable Fire TV home screen with 4K wallpapers and video |
 
 All versions use `versionCode 1`. That's deliberate: Fire OS doesn't let you install an older version over a newer one (for non-debuggable apps), so keeping the same code means you can move between 1.0 and 1.1 freely with `adb install -r`, and your settings, wallpapers, custom icons and favorites are kept either way.
+
+---
+
+## 1.7 — 2026-12-22
+
+### New
+
+- **Redesigned Customize menu.** The single long list of settings is now split into categories, each with its own icon and page: *Wallpaper*, *Home screen*, *App tiles*, *Appearance*, *Apps* and *System*, plus a shortcut to *Customize from your phone*. (`SettingsActivity.kt`)
+  - Back goes from a category to the category list, and from there to the home screen.
+  - On/off settings show a switch, and number settings show a slider.
+  - The button at the top right hides the menu so you can see the whole home screen. Press OK or Back to bring the menu back.
+  - A line at the bottom shows what the remote buttons do.
+- **Settings page font.** *Settings → Appearance → Settings page font* changes the font of the Customize menu, with the same 8 fonts as the home screen. It is separate from *Font*, which still controls the home screen only, and it can also be changed from the phone page. The default, *Sans*, looks the same as before. Pop-up pickers keep the system font. (`Schema.kt`, `SettingsActivity.kt`)
 
 ---
 

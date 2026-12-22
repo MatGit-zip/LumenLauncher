@@ -2,7 +2,7 @@ package com.lumen.launcher
 
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
@@ -12,6 +12,9 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.Switch
+import android.widget.SeekBar
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -27,41 +30,98 @@ class SettingsActivity : BaseActivity() {
     private lateinit var list: LinearLayout
     private val refreshers = mutableListOf<() -> Unit>()
 
+    private lateinit var panel: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var title: TextView
+    private lateinit var back: ImageView
+    private lateinit var footer: TextView
+    private var section: String? = null
+    private var returnIndex = 0
+
+    private data class Category(val id: String, val label: String, val hint: String, val icon: Int)
+    private val categories = listOf(
+        Category(Schema.BACKGROUND, "Wallpaper", "Background, gallery & effects", R.drawable.ic_customize_wallpaper),
+        Category(Schema.HOME, "Home screen", "Layout, clock & shortcuts", R.drawable.ic_customize_home),
+        Category(Schema.TILES, "App tiles", "Shape, spacing & focus", R.drawable.ic_customize_tiles),
+        Category(Schema.LOOK, "Appearance", "Colors & typography", R.drawable.ic_customize_appearance),
+        Category("Apps", "Apps", "Favorites, sorting & hidden apps", R.drawable.ic_customize_apps),
+        Category(Schema.SYSTEM, "System", "Home button, phone setup & reset", R.drawable.ic_customize_system)
+    )
+    private val appKeys = setOf("showFavorites", "favoritesTitle", "showAllApps", "allAppsTitle", "hideFavsInAll", "revealAllApps")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         store = AppStore(this)
-
         val root = FrameLayout(this)
-        val panel = LinearLayout(this).apply {
+        panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = ColorDrawable(0xF2101419.toInt())
-            setPadding(dp(28), dp(28), dp(28), 0)
+            setBackgroundColor(0xF5101419.toInt())
+            setPadding(dp(25), dp(21), dp(25), dp(14))
         }
         val width = (resources.displayMetrics.widthPixels * 0.42f).toInt().coerceAtLeast(dp(380))
         root.addView(panel, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END))
-
-        panel.addView(TextView(this).apply {
-            text = "Customize"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        })
-        panel.addView(TextView(this).apply {
-            text = "Changes apply instantly. Use ◀ ▶ to adjust values, OK for more options."
-            setTextColor(0xFF9AA4B2.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(0, dp(4), 0, dp(12))
-        })
-        list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(40))
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun tool(icon: Int, label: String, click: () -> Unit) = ImageView(this).apply {
+            setImageResource(icon)
+            contentDescription = label
+            isFocusable = true
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            background = surface()
+            setOnClickListener { click() }
+            bar.addView(this, LinearLayout.LayoutParams(dp(36), dp(36)))
         }
-        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(list) }
-        panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        back = tool(R.drawable.ic_customize_back, "Back to categories") { build(null) }
+        title = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 25f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        bar.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        tool(R.drawable.ic_customize_preview, "Preview home screen") { panel.visibility = View.INVISIBLE }
+        panel.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(list) }
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        footer = TextView(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 12f
+            setTextColor(0xFFBAC6D1.toInt())
+            setPadding(0, dp(12), 0, 0)
+        }
+        panel.addView(footer)
+        root.setOnClickListener { if (panel.visibility == View.INVISIBLE) reveal() else finish() }
+        root.isFocusable = false
+        panel.isClickable = true
         setContentView(root)
-        build()
-        list.getChildAt(1)?.requestFocus()
+        returnIndex = savedInstanceState?.getInt("categoryIndex") ?: 0
+        build(savedInstanceState?.getString("section"))
+    }
+
+    private fun reveal() {
+        panel.visibility = View.VISIBLE
+        list.getChildAt(if (section == null) returnIndex else 0)?.requestFocus()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (panel.visibility == View.INVISIBLE) {
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                event.keyCode in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER))
+                reveal()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    @Deprecated("Fire TV remote Back")
+    override fun onBackPressed() {
+        if (section != null) build(null) else finish()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("section", section)
+        outState.putInt("categoryIndex", returnIndex)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onResume() {
@@ -69,28 +129,76 @@ class SettingsActivity : BaseActivity() {
         refreshAll()
     }
 
-    private fun refreshAll() = refreshers.forEach { it() }
+    private fun refreshAll() {
+        refreshers.forEach { it() }
+        applyFont(panel)
+    }
 
-    private fun build() {
+    /** Puts the "Settings page font" on every text in the panel, keeping bold text bold. */
+    private fun applyFont(view: View) {
+        if (view is TextView) {
+            view.typeface = Typeface.create(prefs.str("settingsFont"), view.typeface?.style ?: Typeface.NORMAL)
+        } else if (view is ViewGroup) {
+            for (i in 0 until view.childCount) applyFont(view.getChildAt(i))
+        }
+    }
+
+    private fun build(id: String?) {
+        section = id
         list.removeAllViews()
         refreshers.clear()
-        header("Wallpaper")
-        wallpaperActions()
-        header("Quick start")
-        action("Apply a preset look", { "" }) {
-            Dialogs.list(this, "Presets", Presets.all.map { (id, label) ->
-                label to { Presets.apply(this, id); refreshAll() }
-            })
+        back.visibility = if (id == null) View.GONE else View.VISIBLE
+        title.setPadding(if (id == null) 0 else dp(9), 0, 0, 0)
+        title.text = categories.find { it.id == id }?.label ?: "Customize"
+        val help = if (id == null) "↑ ↓   Navigate              OK   Select              ↩   Back"
+            else "↑ ↓   Navigate      ← →   Adjust      OK   Select      ↩   Back"
+        // Monospace is wide, spaces included: tighten the gaps so the line still fits.
+        val showHelp = {
+            footer.text = if (prefs.str("settingsFont") != "monospace") help
+                else help.replace(Regex(" {2,}")) { if (it.value.length >= 6) "   " else " " }
         }
-        for (section in Schema.sections) {
-            header(section)
-            Schema.all.filter { it.section == section }.forEach { settingRow(it) }
-            when (section) {
-                Schema.BACKGROUND -> backgroundActions()
-                Schema.HOME -> appActions()
+        refreshers += showHelp
+        showHelp()
+        if (id == null) {
+            categories.forEachIndexed { index, category ->
+                row(category.label, { "" }, icon = category.icon, hint = category.hint) {
+                    returnIndex = index
+                    build(category.id)
+                }
+            }
+            row("Customize from your phone", { "" }, icon = R.drawable.ic_customize_phone) {
+                RemoteSetup.show(this, onClose = { refreshAll() })
+            }
+        } else {
+            if (id == Schema.HOME) {
+                header("Layout")
+                action("Apply a preset look", { "" }) {
+                    Dialogs.list(this, "Presets", Presets.all.map { (key, label) ->
+                        label to { Presets.apply(this, key); refreshAll() }
+                    })
+                }
+            }
+            val headings = mapOf(
+                "bgType" to "Background", "bgDim" to "Effects", "slideshowMinutes" to "Rotation & Reddit",
+                "tileStyle" to "Layout", "favSize" to "Favorites", "tileRadius" to "Tile shape",
+                "iconPadding" to "Icons", "focusScale" to "Focus", "accentColor" to "Colors",
+                "font" to "Typography", "showClock" to "Time & date", "showSystemButton" to "Shortcuts",
+                "showFavorites" to "Favorites", "showAllApps" to "All apps", "interceptHome" to "Controls"
+            )
+            Schema.all.filter { (if (it.key in appKeys) "Apps" else it.section) == id }.forEach {
+                headings[it.key]?.let { label -> header(label) }
+                settingRow(it)
+            }
+            when (id) {
+                Schema.BACKGROUND -> { backgroundActions(); header("Library"); wallpaperActions() }
+                "Apps" -> { header("Manage apps"); appActions() }
                 Schema.SYSTEM -> systemActions()
             }
         }
+        applyFont(panel)
+        scroll.scrollTo(0, 0)
+        if (id == null) list.getChildAt(returnIndex)?.requestFocus()
+        else (0 until list.childCount).map { list.getChildAt(it) }.firstOrNull { it.isFocusable }?.requestFocus()
     }
 
     // ------------------------------------------------------------- sections
@@ -317,7 +425,7 @@ class SettingsActivity : BaseActivity() {
             setTextColor(prefs.int("accentColor"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             letterSpacing = 0.1f
-            setPadding(dp(16), dp(20), dp(16), dp(6))
+            setPadding(dp(3), if (list.childCount == 0) dp(4) else dp(13), 0, dp(7))
         })
     }
 
@@ -325,13 +433,13 @@ class SettingsActivity : BaseActivity() {
         when (s.type) {
             SType.BOOL -> {
                 val toggle = { prefs.put(s.key, !prefs.bool(s.key)) }
-                row(s.label, { if (prefs.bool(s.key)) "On" else "Off" }, onLeft = toggle, onRight = toggle, onClick = toggle)
+                row(s.label, { if (prefs.bool(s.key)) "On" else "Off" }, checked = { prefs.bool(s.key) }, onLeft = toggle, onRight = toggle, onClick = toggle)
             }
             SType.INT -> {
                 val values = (s.min..s.max step s.step).toList()
                 fun set(v: Int) = prefs.put(s.key, v.coerceIn(s.min, s.max))
                 row(s.label, { "${prefs.int(s.key)}${s.suffix}" },
-                    onLeft = { set(prefs.int(s.key) - s.step) },
+                    range = s, onLeft = { set(prefs.int(s.key) - s.step) },
                     onRight = { set(prefs.int(s.key) + s.step) },
                     onClick = {
                         val cur = values.indexOfFirst { it >= prefs.int(s.key) }.coerceAtLeast(0)
@@ -359,10 +467,29 @@ class SettingsActivity : BaseActivity() {
 
     private fun action(title: String, value: () -> String, onClick: () -> Unit) = row(title, value, onClick = onClick)
 
+    private fun surface(plain: Boolean = false): StateListDrawable {
+        val accent = prefs.int("accentColor")
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+                cornerRadius = dp(9).toFloat()
+                setColor((accent and 0x00FFFFFF) or 0x38000000)
+                setStroke(dp(2), accent)
+            })
+            addState(intArrayOf(), GradientDrawable().apply {
+                cornerRadius = dp(9).toFloat()
+                setColor(if (plain) Color.TRANSPARENT else 0x0EFFFFFF)
+            })
+        }
+    }
+
     private fun row(
         title: String,
         value: () -> String,
         swatch: (() -> Int)? = null,
+        icon: Int? = null,
+        hint: String? = null,
+        checked: (() -> Boolean)? = null,
+        range: Setting? = null,
         onLeft: (() -> Unit)? = null,
         onRight: (() -> Unit)? = null,
         onClick: () -> Unit,
@@ -373,27 +500,64 @@ class SettingsActivity : BaseActivity() {
             gravity = Gravity.CENTER_VERTICAL
             isFocusable = true
             isClickable = true
-            setPadding(dp(16), dp(11), dp(16), dp(11))
-            background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
-                    cornerRadius = dp(10).toFloat()
-                    setColor((accent and 0x00FFFFFF) or 0x55000000)
-                    setStroke(dp(2), accent)
-                })
-                addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
-            }
+            minimumHeight = dp(if (hint == null) 43 else 56)
+            setPadding(dp(13), dp(6), dp(13), dp(6))
+            background = surface(hint != null)
         }
-        r.addView(TextView(this).apply {
+        if (icon != null) r.addView(ImageView(this).apply {
+            setImageResource(icon)
+            setColorFilter(accent)
+        }, LinearLayout.LayoutParams(dp(21), dp(21)).apply { marginEnd = dp(13) })
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(TextView(this).apply {
             text = title
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val v = TextView(this).apply {
-            setTextColor(0xFFB8C2CF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            maxLines = 1
+            textSize = if (hint == null) 14f else 16f
+            if (hint != null) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        if (hint != null) labels.addView(TextView(this).apply {
+            text = hint
+            textSize = 12f
+            setTextColor(0xFFBAC6D1.toInt())
+        })
+        r.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        val tint = android.content.res.ColorStateList.valueOf(accent)
+        if (checked != null) {
+            val toggle = Switch(this).apply {
+                isClickable = false
+                isFocusable = false
+                thumbTintList = android.content.res.ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(accent, Color.LTGRAY))
+                trackTintList = android.content.res.ColorStateList.valueOf(0xFF485564.toInt())
+            }
+            r.addView(toggle)
+            refreshers += { toggle.isChecked = checked() }
         }
-        r.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        if (range != null) {
+            val slider = SeekBar(this).apply {
+                max = range.max - range.min
+                isFocusable = false
+                isClickable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                progressTintList = tint
+                thumbTintList = tint
+            }
+            // The entire row handles input, including clicks on the indicator.
+            slider.isEnabled = false
+            slider.alpha = 1f
+            r.addView(slider, LinearLayout.LayoutParams(dp(92), dp(28)))
+            refreshers += { slider.progress = prefs.int(range.key) - range.min }
+        }
+        val v = TextView(this).apply {
+            setTextColor(0xFFC1CFDE.toInt())
+            textSize = if (icon == null) 14f else 22f
+            maxLines = 1
+            maxWidth = dp(151)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            if (checked != null) visibility = View.GONE
+        }
+        r.addView(v)
         val sw = swatch?.let {
             View(this).also { view ->
                 r.addView(view, LinearLayout.LayoutParams(dp(24), dp(24)).apply { leftMargin = dp(10) })
@@ -402,8 +566,12 @@ class SettingsActivity : BaseActivity() {
         val adjustable = onLeft != null
         val refresh = {
             val text = value()
-            v.text = if (adjustable && r.isFocused) "◀  $text  ▶" else text
-            if (sw != null && swatch != null) {
+            v.text = when {
+                text.isEmpty() -> "›"
+                adjustable && r.isFocused && range == null -> "‹  $text  ›"
+                else -> text
+            }
+            if (sw != null) {
                 sw.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(swatch())
@@ -426,6 +594,8 @@ class SettingsActivity : BaseActivity() {
             refreshAll()
             true
         }
-        list.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        list.addView(r, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(if (hint == null) 4 else 1)
+        })
     }
 }
